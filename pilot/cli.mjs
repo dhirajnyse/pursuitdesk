@@ -69,7 +69,7 @@ async function start() {
   });
   await existing.close();
   const db = openDatabase(databasePath);
-  const server = createPilotServer({ db, publicDir, secureCookies, publicOrigin });
+  const server = createPilotServer({ db, publicDir, secureCookies, publicOrigin, workspaceRoot: repositoryRoot });
   server.once("error", (error) => {
     db.close();
     console.error(`Unable to start PursuitDesk Pilot. ${error.message}`);

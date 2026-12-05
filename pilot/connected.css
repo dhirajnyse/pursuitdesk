@@ -1,0 +1,44 @@
+.workspace-sync {
+  position: fixed;
+  z-index: 1000;
+  right: 18px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: min(640px, calc(100vw - 36px));
+  padding: 9px 13px;
+  color: #24433d;
+  background: #f2fbf6;
+  border: 1px solid #b5d8c8;
+  border-radius: 12px;
+  box-shadow: 0 5px 22px #17372b12;
+  font-size: 12px;
+}
+.workspace-sync[data-state="error"],
+.workspace-sync[data-state="conflict"] {
+  background: #fff3e8;
+  border-color: #dca979;
+  color: #793b17;
+}
+.workspace-sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace-sync button { cursor: pointer; padding: 4px 8px; font: inherit; }
+.workspace-password-dialog {
+  width: min(420px, calc(100vw - 32px));
+  border: 1px solid #b9ccc5;
+  border-radius: 16px;
+  padding: 24px;
+  color: #24433d;
+}
+.workspace-password-dialog::backdrop { background: #16322c55; }
+.workspace-password-dialog form,
+.workspace-password-dialog label { display: grid; gap: 10px; }
+.workspace-password-dialog form { gap: 18px; }
+.workspace-password-dialog input { padding: 10px; border: 1px solid #aebdb7; border-radius: 6px; }
+.workspace-password-actions { display: flex; justify-content: flex-end; gap: 10px; }
+body { padding-bottom: 58px; }
+[hidden] { display: none !important; }
+@media (max-width: 600px) {
+  .workspace-sync { right: 10px; bottom: 10px; max-width: calc(100vw - 20px); }
+}

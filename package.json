@@ -11,6 +11,6 @@
     "pilot:start": "node pilot/cli.mjs start",
     "pilot:backup": "node pilot/cli.mjs backup",
     "pilot:verify-backup": "node pilot/cli.mjs verify-backup",
-    "pilot:test": "node --test pilot/pilot.test.mjs"
+    "pilot:test": "node --test pilot/*.test.mjs"
   }
 }

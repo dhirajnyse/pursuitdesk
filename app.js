@@ -1,4 +1,5 @@
 (function () {
+  const connectedWorkspace = window.PURSUITDESK_WORKSPACE;
   const BRAND_NAME = "PursuitDesk";
   const BRAND_DOMAIN = "pursuitdesk.app";
   const BUILD_VERSION = "v1149";
@@ -14101,6 +14102,7 @@ const state = {
     importPreview: null,
     importMessage: "",
     previewAdmin: null,
+    previewWorkspace: null,
   };
   let renderModelCache = null;
 
@@ -14183,6 +14185,7 @@ const state = {
   }
 
   function loadData() {
+    if (connectedWorkspace) return normalizeData(clone(connectedWorkspace.data));
     const saved = localStorage.getItem(STORE_KEY);
     if (saved) {
       try {
@@ -14219,10 +14222,10 @@ const state = {
       return { ...normalized, access: normalizeUserAccess(normalized) };
     });
     data.accessModelVersion = ACCESS_MODEL_VERSION;
-    data.audit = Array.isArray(data.audit) && data.audit.length ? data.audit : seedAuditFromRecords(data.records);
+    data.audit = Array.isArray(data.audit) && (connectedWorkspace || data.audit.length) ? data.audit : seedAuditFromRecords(data.records);
     data.governanceReviews = data.governanceReviews && typeof data.governanceReviews === "object" ? data.governanceReviews : {};
-    data.intakeRequests = Array.isArray(data.intakeRequests) ? data.intakeRequests : seedIntakeRequestsFromRecords(data.records);
-    data.bidDecisions = data.bidDecisions && typeof data.bidDecisions === "object" ? data.bidDecisions : seedBidDecisions(data.records);
+    data.intakeRequests = Array.isArray(data.intakeRequests) ? data.intakeRequests : connectedWorkspace ? [] : seedIntakeRequestsFromRecords(data.records);
+    data.bidDecisions = data.bidDecisions && typeof data.bidDecisions === "object" ? data.bidDecisions : connectedWorkspace ? {} : seedBidDecisions(data.records);
     data.submissionReady = data.submissionReady && typeof data.submissionReady === "object" ? data.submissionReady : {};
     return data;
   }
@@ -14251,10 +14254,15 @@ const state = {
   }
 
   function persistData() {
+    if (connectedWorkspace) {
+      if (!isAccessPreviewing()) connectedWorkspace.persist(state.data, state.commandMemory);
+      return;
+    }
     localStorage.setItem(STORE_KEY, JSON.stringify(state.data));
   }
 
   function loadSession() {
+    if (connectedWorkspace) return clone(connectedWorkspace.user);
     const saved = localStorage.getItem(SESSION_KEY);
     if (!saved) return null;
     try {
@@ -14266,6 +14274,7 @@ const state = {
   }
 
   function persistSession(user) {
+    if (connectedWorkspace) return;
     if (!user) {
       localStorage.removeItem(SESSION_KEY);
       return;
@@ -14294,6 +14303,7 @@ const state = {
   }
 
   function loadCommandMemory() {
+    if (connectedWorkspace) return clone(connectedWorkspace.commandMemory);
     try {
       const saved = localStorage.getItem(COMMAND_MEMORY_KEY);
       if (!saved) return {};
@@ -14308,6 +14318,10 @@ const state = {
   }
 
   function persistCommandMemory(nextMemory = {}) {
+    if (connectedWorkspace) {
+      if (!isAccessPreviewing()) connectedWorkspace.persist(state.data, nextMemory);
+      return;
+    }
     try {
       localStorage.setItem(COMMAND_MEMORY_KEY, JSON.stringify(nextMemory));
     } catch (error) {}
@@ -14425,6 +14439,7 @@ const state = {
   }
 
   function canEdit() {
+    if (connectedWorkspace && isAccessPreviewing()) return false;
     return state.user && state.user.role !== "Viewer";
   }
 
@@ -15618,9 +15633,10 @@ const state = {
   }
 
   function renderLogin() {
-    const totalRecords = window.SEED_DATA.records.length;
-    const tenders = window.SEED_DATA.records.filter((record) => record.type === "Tender").length;
-    const projects = window.SEED_DATA.records.filter((record) => record.type === "Project").length;
+    const loginRecords = connectedWorkspace ? [] : window.SEED_DATA.records;
+    const totalRecords = loginRecords.length;
+    const tenders = loginRecords.filter((record) => record.type === "Tender").length;
+    const projects = loginRecords.filter((record) => record.type === "Project").length;
     app.innerHTML = `
       <main class="login-page">
         <section class="login-panel">
@@ -15636,11 +15652,11 @@ const state = {
             <h1>The operating desk for pursuits, tenders, and active projects.</h1>
             <p>Turn the current Excel trackers into a governed company workspace with clean editing, role access, fast filters, focused insights, and controlled membership management.</p>
             <div class="login-signal-strip">
-              <span class="status-pill is-live">Excel-ready MVP</span>
+              <span class="status-pill is-live">${connectedWorkspace ? "Connected workspace" : "Excel-ready MVP"}</span>
               <span class="status-pill">Role access</span>
               <span class="status-pill">Tender + project desk</span>
             </div>
-            <div class="login-stats">
+            <div class="login-stats" ${connectedWorkspace ? "hidden" : ""}>
               <div class="login-stat"><strong>${totalRecords}</strong><span>Sample records</span></div>
               <div class="login-stat"><strong>${tenders}</strong><span>Tender records</span></div>
               <div class="login-stat"><strong>${projects}</strong><span>Project records</span></div>
@@ -15655,16 +15671,16 @@ const state = {
             <form id="loginForm">
               <div class="field">
                 <label for="email">Email</label>
-                <input id="email" name="email" type="email" value="admin@${BRAND_DOMAIN}" autocomplete="username" required>
+                <input id="email" name="email" type="email" value="${connectedWorkspace ? "" : `admin@${BRAND_DOMAIN}`}" autocomplete="username" required>
               </div>
               <div class="field">
                 <label for="password">Password</label>
-                <input id="password" name="password" type="password" value="demo123" autocomplete="current-password" required>
+                <input id="password" name="password" type="password" value="${connectedWorkspace ? "" : "demo123"}" autocomplete="current-password" required>
               </div>
               <button class="primary-btn" type="submit">Sign in</button>
               <p class="message">${escapeHtml(state.message)}</p>
             </form>
-            <div class="demo-users">
+            <div class="demo-users" ${connectedWorkspace ? "hidden" : ""}>
               <strong>Demo users</strong><br>
               <code>admin@${BRAND_DOMAIN}</code>, <code>editor@${BRAND_DOMAIN}</code>, <code>viewer@${BRAND_DOMAIN}</code><br>
               Password: <code>demo123</code>
@@ -19737,6 +19753,209 @@ const state = {
     const noDate = events.filter((event) => event.days === null);
     const focusScore = Math.max(0, Math.min(100, Math.round(100 - Math.min(60, overdue.length * 2) - Math.min(25, noDate.length * 3))));
     return { events, focusScore, next30, noDate, overdue };
+  }
+
+  function renderBidDeskPage() {
+    const model = buildBidDeskModel();
+    return `
+      <section class="bid-desk">
+        <section class="bid-console">
+          <div>
+            <span class="panel-label">Submission war room</span>
+            <h2>Move from opportunity tracking to bid execution.</h2>
+            <p>Bid Desk turns open tenders and EOIs into a controlled submission floor: readiness checks, bid/no-bid decisions, deadline pressure, pack-ready status, and audit-backed movement.</p>
+            <div class="bid-actions">
+              <button class="secondary-btn" type="button" data-view="Tenders">Open tenders</button>
+              <button class="ghost-btn" type="button" data-view="Tenders Insights">Open tender insights</button>
+              <button class="ghost-btn" type="button" data-view="Documents">Review evidence</button>
+            </div>
+          </div>
+          <div class="bid-score-card">
+            <span>Submission readiness</span>
+            <strong>${model.totalReadiness}%</strong>
+            <small>${model.readyRows.length} packs ready / ${model.due14} due in 14 days</small>
+          </div>
+        </section>
+
+        <div class="bid-kpis">
+          ${renderInsightKpi("Active bid floor", `${model.activeRows.length}`, "Open tender and EOI records")}
+          ${renderInsightKpi("Bid value", formatCompactMoney(model.bidValue), `${model.bidRows.length} records marked Bid`)}
+          ${renderInsightKpi("Pack ready", `${model.readyRows.length}`, `${formatCompactMoney(model.readyValue)} ready value`)}
+          ${renderInsightKpi("Due pressure", `${model.due14}`, "Past due or due in 14 days")}
+        </div>
+
+        <div class="bid-layout">
+          <section class="bid-main">
+            <article class="info-panel bid-board-panel">
+              <div class="info-head">
+                <div>
+                  <span class="metric-label">Bid board</span>
+                  <h3>Decision and readiness queue</h3>
+                </div>
+                <span>${model.packRows.length} shown</span>
+              </div>
+              ${renderBidBoard(model.packRows)}
+            </article>
+          </section>
+
+          <aside class="bid-side">
+            <article class="info-panel">
+              <div class="info-head">
+                <div>
+                  <span class="metric-label">Deadline pressure</span>
+                  <h3>Next submission moves</h3>
+                </div>
+                <span>${model.dueRows.length} shown</span>
+              </div>
+              ${renderBidDueList(model.dueRows)}
+            </article>
+
+            <article class="info-panel">
+              <div class="info-head">
+                <div>
+                  <span class="metric-label">Pack gaps</span>
+                  <h3>Low readiness records</h3>
+                </div>
+                <span>${model.missingRows.length} total</span>
+              </div>
+              ${renderBidGapList(model.missingRows.slice(0, 8))}
+            </article>
+          </aside>
+        </div>
+
+        <div class="bid-analytics-grid">
+          <article class="info-panel">
+            <div class="info-head">
+              <div>
+                <span class="metric-label">Decision mix</span>
+                <h3>Bid / watch / no-bid</h3>
+              </div>
+            </div>
+            ${renderRankBars(model.decisionRows, "teal")}
+          </article>
+
+          <article class="info-panel">
+            <div class="info-head">
+              <div>
+                <span class="metric-label">Category spread</span>
+                <h3>Submission concentration</h3>
+              </div>
+            </div>
+            ${renderRankBars(model.categoryRows, "amber")}
+          </article>
+
+          <article class="info-panel">
+            <div class="info-head">
+              <div>
+                <span class="metric-label">Client heat</span>
+                <h3>Bid demand by client</h3>
+              </div>
+            </div>
+            ${renderRankBars(model.clientRows, "blue")}
+          </article>
+
+          <article class="info-panel bid-playbook-panel">
+            <div class="info-head">
+              <div>
+                <span class="metric-label">Submission rhythm</span>
+                <h3>Bid control loop</h3>
+              </div>
+            </div>
+            ${renderBidPlaybook()}
+          </article>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderBidBoard(rows) {
+    if (!rows.length) return `<div class="empty-state compact">No active tenders or EOIs found.</div>`;
+    return `
+      <div class="bid-board-list">
+        ${rows.map((row) => {
+          const { record, decision, readiness, dueDays, ready, checklist } = row;
+          return `
+            <div class="bid-row tone-${escapeHtml(bidDecisionTone(decision.decision))} ${ready ? "is-ready" : ""}">
+              <div class="bid-row-main">
+                <span>${escapeHtml(decision.decision)}</span>
+                <strong>${escapeHtml(record.title || record.reference || "Untitled bid")}</strong>
+                <em>${escapeHtml([record.reference, record.client, record.category, dueLabel(dueDays), formatCompactMoney(record.valueAmount)].filter(Boolean).join(" / "))}</em>
+                <div class="bid-readiness">
+                  <i style="--width: ${Math.max(4, readiness)}%"></i>
+                  <small>${readiness}% ready / ${checklist.filter((item) => !item.passed).map((item) => item.label).slice(0, 3).join(", ") || "core pack complete"}</small>
+                </div>
+              </div>
+              <div class="bid-row-actions">
+                ${["Bid", "Watch", "No-bid"].map((option) => `
+                  <button class="mini-btn ${decision.decision === option ? "primary-mini" : ""}" type="button" data-action="set-bid-decision" data-id="${escapeHtml(record.id)}" data-decision="${escapeHtml(option)}" ${canEdit() ? "" : "disabled"}>${escapeHtml(option)}</button>
+                `).join("")}
+                <button class="mini-btn ${ready ? "primary-mini" : ""}" type="button" data-action="toggle-submission-ready" data-id="${escapeHtml(record.id)}" ${canEdit() ? "" : "disabled"}>${ready ? "Ready" : "Pack"}</button>
+                <button class="mini-btn" type="button" data-action="open-related-record" data-id="${escapeHtml(record.id)}">Open</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderBidDueList(rows) {
+    if (!rows.length) return `<div class="empty-state compact">No bid deadlines in the next 30 days.</div>`;
+    return `
+      <div class="command-list">
+        ${rows.map((row) => `
+          <button class="command-row tone-${row.dueDays !== null && row.dueDays < 0 ? "red" : "amber"}" type="button" data-action="open-related-record" data-id="${escapeHtml(row.record.id)}">
+            <span>${escapeHtml(dueLabel(row.dueDays))}</span>
+            <strong>${escapeHtml(row.record.title || row.record.reference || "Untitled bid")}</strong>
+            <em>${escapeHtml([row.record.client, row.decision.decision, `${row.readiness}% ready`].join(" / "))}</em>
+          </button>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function renderBidGapList(rows) {
+    if (!rows.length) return `<div class="empty-state compact">No low-readiness packs in the active bid floor.</div>`;
+    return `
+      <div class="command-list">
+        ${rows.map((row) => {
+          const gaps = row.checklist.filter((item) => !item.passed).map((item) => item.label).slice(0, 4);
+          return `
+            <button class="command-row tone-blue" type="button" data-action="open-related-record" data-id="${escapeHtml(row.record.id)}">
+              <span>${row.readiness}%</span>
+              <strong>${escapeHtml(row.record.title || row.record.reference || "Untitled bid")}</strong>
+              <em>${escapeHtml(gaps.join(" / ") || "No major gaps")}</em>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderBidPlaybook() {
+    const rows = [
+      ["1", "Decide", "Set Bid, Watch, or No-bid before effort is spent."],
+      ["2", "Complete pack", "Close missing reference, client, due date, value, owner, and source gaps."],
+      ["3", "Mark ready", "Flag the submission pack when the team can proceed."],
+      ["4", "Audit movement", "Bid decisions and pack status are logged in Governance."],
+    ];
+    return `
+      <div class="command-rhythm bid-playbook">
+        ${rows.map(([step, title, note]) => `
+          <div>
+            <span>${escapeHtml(step)}</span>
+            <strong>${escapeHtml(title)}</strong>
+            <em>${escapeHtml(note)}</em>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function bidDecisionTone(decision) {
+    if (decision === "Bid") return "green";
+    if (decision === "No-bid") return "red";
+    return "amber";
   }
 
   function renderReviewCalendarPage() {
@@ -104324,6 +104543,32 @@ const state = {
   }
 
   function renderBuildLaunchRoadmap(tracker) {
+    if (connectedWorkspace) {
+      const connectedGates = [
+        ["Full workspace", "Connected", "Original rooms, tracker views, reports, and workflow receipts use company-scoped shared storage.", "green"],
+        ["Accounts and access", "Connected", "Sign-in, roles, section grants, commercial field access, and password changes are enforced by the server.", "green"],
+        ["Save and recovery", "Rehearsal", "Changes use version checks. Backups and restore checks are available for the pilot operator.", "blue"],
+        ["Hosted staging", "Pending", "Configure the private HTTPS environment, persistent storage, monitoring, and recovery before inviting the company.", "amber"],
+        ["Company acceptance", "Pending", "Run the complete workflow with the pilot owner and record the remaining issues.", "amber"],
+        ["Billing automation", "Pending", "Membership calculations and commercial plans still need payment and invoice integrations.", "amber"],
+      ];
+      return `
+        <section class="build-launch-roadmap" aria-label="Connected workspace build status">
+          <div class="build-launch-roadmap-hero">
+            <div>
+              <span class="metric-label">Connected workspace</span>
+              <h3>Full PursuitDesk integration</h3>
+              <p>The original v1149 workspace now saves company data and workflow history to the server. The release archive below describes the prototype build history.</p>
+            </div>
+          </div>
+          <div class="build-launch-summary-grid">
+            ${connectedGates.map(([label, value, note, tone]) => `
+              <article class="tone-${tone}">
+                <span>${label}</span><strong>${value}</strong><p>${note}</p>
+              </article>`).join("")}
+          </div>
+        </section>`;
+    }
     const roadmap = buildBuildLaunchRoadmap(tracker);
     return `
       <section class="build-launch-roadmap" aria-label="Build phase launch roadmap">
@@ -118225,9 +118470,9 @@ const state = {
             <span>Due / target date</span>
             <input name="endDate" type="date" ${disabled}>
           </label>
-          <label>
+          <label ${connectedWorkspace && !userHasCommercialAccess(state.user) ? "hidden" : ""}>
             <span>Value</span>
-            <input name="valueText" placeholder="AED 1,250,000" ${disabled}>
+            <input name="valueText" placeholder="AED 1,250,000" ${connectedWorkspace && !userHasCommercialAccess(state.user) ? "disabled" : disabled}>
           </label>
           <label>
             <span>Owner</span>
@@ -150051,7 +150296,7 @@ const state = {
         </div>
         <div class="field">
           <label for="newPassword">Password</label>
-          <input id="newPassword" name="password" value="demo123" required>
+          <input id="newPassword" name="password" type="password" ${connectedWorkspace ? 'minlength="12" maxlength="128" autocomplete="new-password"' : 'value="demo123"'} required>
         </div>
         <div class="field access-field">
           <span>Section access</span>
@@ -150294,16 +150539,24 @@ const state = {
       columns.join(","),
       ...rows.map((record) =>
         columns
-          .map((column) => `"${String(record[column] ?? "").replaceAll('"', '""')}"`)
+          .map((column) => {
+            const text = String(record[column] ?? "");
+            const safeText = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
+            return `"${safeText.replaceAll('"', '""')}"`;
+          })
           .join(","),
       ),
     ];
     const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
+    link.href = url;
     link.download = "pursuitdesk-export.csv";
+    link.hidden = true;
+    document.body.append(link);
     link.click();
-    URL.revokeObjectURL(link.href);
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function exportInsightsPack() {
@@ -150460,6 +150713,16 @@ const state = {
   function addUser(form) {
     if (!canAdmin()) return;
     const formData = new FormData(form);
+    if (connectedWorkspace) {
+      connectedWorkspace.addUser({
+        name: String(formData.get("name") || "").trim(),
+        email: String(formData.get("email") || "").trim(),
+        password: String(formData.get("password") || ""),
+        role: String(formData.get("role") || "Editor"),
+        access: formData.getAll("access").map(String),
+      }).catch((error) => window.alert(error.message));
+      return;
+    }
     const email = String(formData.get("email") || "").trim().toLowerCase();
     if (state.data.users.some((user) => user.email.toLowerCase() === email)) {
       window.alert("A user with this email already exists.");
@@ -150484,6 +150747,10 @@ const state = {
 
   function deleteUser(id) {
     if (!canAdmin() || id === state.user.id) return;
+    if (connectedWorkspace) {
+      connectedWorkspace.removeUser(id).catch((error) => window.alert(error.message));
+      return;
+    }
     const user = state.data.users.find((item) => item.id === id);
     state.data.users = state.data.users.filter((user) => user.id !== id);
     writeAudit("User removed", user?.name || "User", "Workspace user removed by admin.", "", "red");
@@ -150493,6 +150760,10 @@ const state = {
 
   function updateUser(id, field, value) {
     if (!canAdmin()) return;
+    if (connectedWorkspace) {
+      connectedWorkspace.updateUser(id, field, value).catch((error) => window.alert(error.message));
+      return;
+    }
     const user = state.data.users.find((item) => item.id === id);
     if (!user) return;
     const previous = user[field];
@@ -150517,6 +150788,10 @@ const state = {
     const access = new Set(normalizeUserAccess(user));
     if (checked) access.add(key);
     else access.delete(key);
+    if (connectedWorkspace) {
+      connectedWorkspace.updateUserAccess(id, Array.from(access)).catch((error) => window.alert(error.message));
+      return;
+    }
     user.access = Array.from(access).filter((item) => GRANTABLE_ACCESS_SECTIONS.some((section) => section.key === item));
     if (!user.access.length) {
       window.alert("Please keep at least one section enabled for each user.");
@@ -150532,6 +150807,10 @@ const state = {
     const user = state.data.users.find((item) => item.id === id);
     if (!user || user.role === "Admin") return;
     const template = accessBlueprintByKey(templateKey);
+    if (connectedWorkspace) {
+      connectedWorkspace.updateUserAccess(id, template.access).catch((error) => window.alert(error.message));
+      return;
+    }
     const previous = accessLabelForKeys(normalizeUserAccess(user));
     user.access = [...template.access];
     const next = accessLabelForKeys(normalizeUserAccess(user));
@@ -150558,6 +150837,10 @@ const state = {
       "",
       "blue",
     );
+    if (connectedWorkspace) {
+      state.previewWorkspace = { data: clone(state.data), commandMemory: clone(state.commandMemory) };
+      persistData();
+    }
     state.previewAdmin = admin;
     state.user = {
       id: user.id,
@@ -150581,6 +150864,11 @@ const state = {
     if (!isAccessPreviewing()) return;
     state.user = { ...state.previewAdmin };
     state.previewAdmin = null;
+    if (state.previewWorkspace) {
+      state.data = state.previewWorkspace.data;
+      state.commandMemory = state.previewWorkspace.commandMemory;
+      state.previewWorkspace = null;
+    }
     state.view = canAccessView("Membership") ? "Membership" : defaultViewForUser() || "Tenders";
     state.roomsOpen = false;
     state.quickSearchOpen = false;
@@ -150592,6 +150880,10 @@ const state = {
   }
 
   function resetDemo() {
+    if (connectedWorkspace) {
+      connectedWorkspace.reload();
+      return;
+    }
     const confirmed = window.confirm("Reset local demo data back to the imported Excel sample?");
     if (!confirmed) return;
     localStorage.removeItem(STORE_KEY);
@@ -150703,6 +150995,15 @@ const state = {
       const form = new FormData(event.target);
       const email = String(form.get("email") || "").trim().toLowerCase();
       const password = String(form.get("password") || "");
+      if (connectedWorkspace) {
+        const submit = event.target.querySelector('button[type="submit"]');
+        if (submit) submit.disabled = true;
+        connectedWorkspace.signIn(email, password).catch((error) => {
+          state.message = error.message;
+          render();
+        });
+        return;
+      }
       const user = state.data.users.find(
         (item) => item.email.toLowerCase() === email && item.password === password,
       );
@@ -157905,6 +158206,10 @@ const state = {
       return;
     }
     if (action === "logout") {
+      if (connectedWorkspace) {
+        connectedWorkspace.signOut().catch((error) => window.alert(error.message));
+        return;
+      }
       state.previewAdmin = null;
       state.user = null;
       state.quickSearchOpen = false;
