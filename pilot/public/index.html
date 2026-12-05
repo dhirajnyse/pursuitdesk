@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PursuitDesk · Pilot Workspace</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <main id="sign-in" class="sign-in-layout" hidden>
+    <div class="sign-in-brand">
+      <div class="brand"><img src="/pursuitdesk-mark.svg" alt=""><span>PursuitDesk</span></div>
+      <div>
+        <p class="eyebrow">PILOT WORKSPACE</p>
+        <h1>From opportunity<br>to delivery.</h1>
+        <p>One place for expressions of interest, tenders, and projects.</p>
+      </div>
+      <span>Invite-only access</span>
+    </div>
+    <div class="sign-in-main">
+      <form id="login-form" class="sign-in-form">
+        <h2>Sign in</h2>
+        <p>Use the account your workspace administrator set up.</p>
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+    </div>
+  </main>
+  <div id="loading" class="loading" role="status">Opening PursuitDesk…</div>
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar" aria-label="Workspace">
+      <div class="brand"><img src="/pursuitdesk-mark.svg" alt=""><span>PursuitDesk</span></div>
+      <p id="company-name" class="company-name"></p>
+      <nav aria-label="Sections">
+        <button type="button" data-view="pipeline" aria-current="page"><span aria-hidden="true">▤</span> Pipeline</button>
+        <button type="button" data-view="import" data-admin hidden><span aria-hidden="true">↥</span> Import</button>
+        <button type="button" data-view="people" data-admin hidden><span aria-hidden="true">♙</span> People</button>
+      </nav>
+      <div class="account">
+        <div><strong id="account-name"></strong><span id="account-role"></span></div>
+        <div class="account-actions">
+          <button id="change-password" type="button" class="quiet">Change password</button>
+          <button id="sign-out" type="button" class="quiet">Sign out</button>
+        </div>
+      </div>
+    </aside>
+    <main class="content">
+      <div id="notice" class="notice" role="status" hidden></div>
+      <section data-page="pipeline" id="pipeline">
+        <header class="page-header">
+          <div><p class="eyebrow">WORKSPACE</p><h1>Pipeline</h1><p>Track opportunities from the first expression of interest through delivery.</p></div>
+          <button type="button" id="new-record" class="primary" hidden>+ New record</button>
+        </header>
+        <div id="stage-summary" class="summary" aria-label="Pipeline counts"></div>
+        <section class="panel table-panel" aria-label="Records">
+          <div class="toolbar">
+            <label class="search">Search records<input id="record-query" type="search" placeholder="Reference, title, client, or owner"></label>
+            <label>Stage<select id="stage-filter"><option value="">All stages</option><option>EOI</option><option>Tender</option><option>Project</option></select></label>
+            <label>Status<select id="status-filter"><option value="">All statuses</option></select></label>
+            <a class="button" href="/api/records.csv" download="pursuitdesk-records.csv">Export CSV</a>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Record</th><th scope="col">Client</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Due date</th><th scope="col">Owner</th></tr></thead>
+              <tbody id="records-body"></tbody>
+            </table>
+          </div>
+          <div id="record-count" class="table-count" role="status"></div>
+        </section>
+      </section>
+      <section data-page="import" hidden>
+        <header class="page-header"><div><p class="eyebrow">WORKSPACE ADMIN</p><h1>Import records</h1><p>Preview a CSV file or rows copied from Excel before adding them to the pipeline.</p></div></header>
+        <div class="panel form-panel">
+          <form id="import-form">
+            <label>Choose a CSV or TSV file<input id="import-file" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label>
+            <label>Or paste rows here<textarea id="import-text" rows="8" placeholder="type,reference,client,title,status" required></textarea></label>
+            <p class="help">Include a header row and a reference and title for each record. Use EOI, Tender, or Project for the stage. Only tracker fields are kept. Commercial values and agreement details are skipped.</p>
+            <div class="actions"><button class="primary" type="submit">Preview import</button><a class="button" id="import-template" download="pursuitdesk-import.csv">Download template</a></div>
+            <p id="import-error" class="form-error" role="alert" hidden></p>
+          </form>
+        </div>
+        <section id="import-preview" class="panel table-panel import-preview" aria-labelledby="import-result-title" hidden>
+          <div class="toolbar">
+            <div><h2 id="import-result-title">Import preview</h2><p id="import-result"></p></div>
+            <button id="import-commit" type="button" class="primary" hidden>Import valid rows</button>
+          </div>
+          <div class="table-scroll"><table><thead><tr><th scope="col">Row</th><th scope="col">Reference</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Review</th></tr></thead><tbody id="import-body"></tbody></table></div>
+        </section>
+      </section>
+      <section data-page="people" hidden>
+        <header class="page-header"><div><p class="eyebrow">WORKSPACE ADMIN</p><h1>People</h1><p>Set up accounts and control who can edit the pipeline.</p></div><button type="button" id="new-user" class="primary">+ Add person</button></header>
+        <section class="panel table-panel" aria-label="Workspace accounts"><div class="table-scroll"><table><thead><tr><th scope="col">Person</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Access</th></tr></thead><tbody id="users-body"></tbody></table></div></section>
+      </section>
+    </main>
+  </div>
+  <dialog id="record-dialog" aria-labelledby="record-dialog-title">
+    <form id="record-form">
+      <div class="dialog-header"><h2 id="record-dialog-title">Record</h2><button type="button" class="icon-button" data-close="record-dialog" aria-label="Close">×</button></div>
+      <p id="record-provenance" class="help" hidden></p>
+      <fieldset id="record-fields" class="fields">
+        <label>Title<input name="title" maxlength="240" required></label>
+        <label>Reference<input name="reference" maxlength="100" required></label>
+        <label>Client<input name="client" maxlength="160"></label>
+        <label>Owner<input name="owner" maxlength="160"></label>
+        <label>Stage<select name="type" required><option value="EOI">EOI</option><option>Tender</option><option>Project</option></select></label>
+        <label>Status<input name="status" list="statuses" maxlength="80" required></label>
+        <label>Start date<input name="startDate" type="date"></label>
+        <label>Due date<input name="endDate" type="date"></label>
+        <label class="wide">Category<input name="category" maxlength="100"></label>
+        <label class="wide">Notes<textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+      </fieldset>
+      <datalist id="statuses"><option>Open</option><option>In progress</option><option>Submitted</option><option>Won</option><option>Lost</option><option>Completed</option><option>On hold</option></datalist>
+      <p id="record-error" class="form-error" role="alert" hidden></p>
+      <div class="actions end"><button type="button" data-close="record-dialog">Close</button><button id="record-save" class="primary" type="submit">Save record</button></div>
+    </form>
+  </dialog>
+  <dialog id="user-dialog" aria-labelledby="user-dialog-title">
+    <form id="user-form">
+      <div class="dialog-header"><h2 id="user-dialog-title">Add person</h2><button type="button" class="icon-button" data-close="user-dialog" aria-label="Close">×</button></div>
+      <div id="new-user-fields" class="form-stack">
+        <label>Name<input name="name" maxlength="200" required></label>
+        <label>Email<input name="email" type="email" maxlength="254" required></label>
+        <label>Initial password <small>At least 12 characters</small><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      </div>
+      <label>Role<select name="role"><option value="viewer">Viewer · read records</option><option value="editor">Editor · add and edit records</option><option value="admin">Admin · manage the workspace</option></select></label>
+      <label id="user-active-field" class="checkbox"><input name="active" type="checkbox">Active account</label>
+      <p id="user-error" class="form-error" role="alert" hidden></p>
+      <div class="actions end"><button type="button" data-close="user-dialog">Cancel</button><button id="user-save" class="primary" type="submit">Save person</button></div>
+    </form>
+  </dialog>
+  <dialog id="password-dialog" aria-labelledby="password-dialog-title">
+    <form id="password-form">
+      <div class="dialog-header"><h2 id="password-dialog-title">Change password</h2><button type="button" class="icon-button" data-close="password-dialog" aria-label="Close">×</button></div>
+      <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <label>New password <small>At least 12 characters</small><input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <label>Confirm new password<input name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <p id="password-error" class="form-error" role="alert" hidden></p>
+      <div class="actions end"><button type="button" data-close="password-dialog">Cancel</button><button type="submit" class="primary">Update password</button></div>
+    </form>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="import-dialog-title">
+    <form method="dialog">
+      <div class="dialog-header"><h2 id="import-dialog-title">Import records?</h2><button type="button" class="icon-button" data-close="import-dialog" aria-label="Close">×</button></div>
+      <p id="import-confirmation"></p>
+      <div class="actions end"><button type="submit" value="cancel" autofocus>Cancel</button><button type="submit" class="primary" value="commit">Import valid rows</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

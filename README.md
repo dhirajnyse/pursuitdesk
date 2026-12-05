@@ -2,6 +2,8 @@
 
 A small static MVP for tracking EOI, tenders, and ongoing projects in a spreadsheet-style workspace.
 
+For the server-backed pilot, see [PursuitDesk pilot setup and acceptance checks](pilot/README.md).
+
 ## Brand
 
 - Product name: PursuitDesk

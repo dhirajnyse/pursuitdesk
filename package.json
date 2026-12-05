@@ -6,6 +6,11 @@
   "type": "module",
   "scripts": {
     "check": "node scripts/static-check.mjs",
-    "start": "node scripts/serve-static.mjs"
+    "start": "node scripts/serve-static.mjs",
+    "pilot:setup": "node pilot/cli.mjs setup",
+    "pilot:start": "node pilot/cli.mjs start",
+    "pilot:backup": "node pilot/cli.mjs backup",
+    "pilot:verify-backup": "node pilot/cli.mjs verify-backup",
+    "pilot:test": "node --test pilot/pilot.test.mjs"
   }
 }
