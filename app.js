@@ -14092,7 +14092,7 @@ const state = {
     roomMemory: loadRoomMemory(initialUser),
     tableDensity: "Comfortable",
     trackerMode: "Sheet",
-    detailCollapsed: false,
+    detailCollapsed: Boolean(connectedWorkspace),
   quietFocus: Boolean(initialUiPrefs.quietFocus),
   serenityMode: Boolean(initialUiPrefs.serenityMode),
   navRailSide: initialUiPrefs.navRailSide === "right" ? "right" : "left",
@@ -15825,7 +15825,7 @@ const state = {
     return `
       <div class="rooms-launcher top-rooms-launcher">
         <button class="ghost-btn top-utility-btn rooms-btn ${roomsActive || state.roomsOpen ? "active" : ""}" type="button" data-action="toggle-rooms" aria-expanded="${state.roomsOpen ? "true" : "false"}">
-          Rooms
+          ${connectedWorkspace ? "More tools" : "Rooms"}
         </button>
         ${
           state.roomsOpen
@@ -16428,6 +16428,7 @@ const state = {
   }
 
   function renderHeaderSummaryForView(view, metrics) {
+    if (connectedWorkspace && isOperationalTrackerSection(view)) return "";
     if (isInsightSection(view) || view === "Membership") return "";
     if (isBuildPhaseSection(view)) {
       const tracker = buildProductBuildTracker();
@@ -16734,6 +16735,7 @@ const state = {
   }
 
   function renderMetricsForView(view, metrics) {
+    if (connectedWorkspace && isOperationalTrackerSection(view)) return "";
     if (isInsightSection(view) || view === "Membership" || isBuildPhaseSection(view) || isPilotPitchSection(view) || isCommandSection(view) || isAutopilotSection(view) || isTimeMachineSection(view) || isWinLabSection(view) || isDecisionTwinSection(view) || isAdvisorSection(view) || isWeeklyReviewSection(view) || isIntakeSection(view) || isImportSection(view) || isGovernanceSection(view) || isBidDeskSection(view) || isCalendarSection(view) || isRiskSection(view) || isForecastSection(view) || isClientSection(view) || isContractSection(view) || isDocumentSection(view) || isReminderSection(view) || isCloseoutSection(view) || isReportSection(view)) return "";
     const cards = isProjectSection(view)
       ? [
@@ -148710,6 +148712,8 @@ const state = {
   }
 
   function renderTracker(records, selected, stats) {
+    const everyday = Boolean(connectedWorkspace);
+    const advanced = !everyday || state.showTrackerTools;
     const counterRecords = sectionRecords();
     const categories = uniqueOptions("category");
     const statuses = Array.from(new Set([...STATUS_OPTIONS, ...uniqueOptions("status")]));
@@ -148728,20 +148732,23 @@ const state = {
           ? `Showing 1-${visibleEnd} of ${records.length}`
           : "No records";
     return `
-      <section class="tracker-layout density-${state.tableDensity.toLowerCase()} mode-${state.trackerMode.toLowerCase()} ${state.detailCollapsed ? "detail-collapsed" : ""}">
-        <aside class="left-rail">
+      <section class="tracker-layout density-${state.tableDensity.toLowerCase()} mode-${state.trackerMode.toLowerCase()} ${state.detailCollapsed ? "detail-collapsed" : ""} ${advanced ? "" : "tracker-simple"}">
+        ${advanced ? `<aside class="left-rail">
           ${renderCommandPanel(records, counterRecords)}
           ${renderMixPanel(counterRecords)}
-        </aside>
+        </aside>` : ""}
 
         <section class="workbench">
           <section class="toolbar" aria-label="Tracker controls">
             <div class="toolbar-filters">
-              <input class="filter-input" type="search" placeholder="Search records" value="${escapeHtml(state.filters.search)}" data-filter="search">
-              ${renderSelect("type", typeOptions, typeOptions.includes(state.filters.type) ? state.filters.type : "All", "filter-select")}
+              <input class="filter-input" type="search" aria-label="Search records" placeholder="Search records" value="${escapeHtml(state.filters.search)}" data-filter="search">
               ${renderSelect("status", ["All", ...statuses], state.filters.status, "filter-select")}
+              ${advanced ? `
+              ${renderSelect("type", typeOptions, typeOptions.includes(state.filters.type) ? state.filters.type : "All", "filter-select")}
               ${renderSelect("category", ["All", ...categories], state.filters.category, "filter-select")}
               ${renderSelect("lane", LANE_OPTIONS, state.filters.lane || "All lanes", "filter-select lane-select")}
+              ` : ""}
+              ${everyday ? `<button class="ghost-btn" type="button" data-action="toggle-tracker-tools" aria-expanded="${Boolean(advanced)}">${advanced ? "Fewer options" : "More options"}</button>` : ""}
             </div>
             <div class="toolbar-actions">
               <div class="mode-toggle" role="group" aria-label="Tracker view">
@@ -148755,7 +148762,7 @@ const state = {
                   )
                   .join("")}
               </div>
-              <div class="density-toggle" role="group" aria-label="Grid density">
+              ${advanced ? `<div class="density-toggle" role="group" aria-label="Grid density">
                 ${["Comfortable", "Compact"]
                   .map(
                     (density) => `
@@ -148765,14 +148772,14 @@ const state = {
                     `,
                   )
                   .join("")}
-              </div>
-              <button class="ghost-btn" type="button" data-action="toggle-detail">${state.detailCollapsed ? "Show detail" : "Hide detail"}</button>
-              <button class="secondary-btn" type="button" data-action="add" ${canEdit() ? "" : "disabled"}>New</button>
-              <button class="ghost-btn" type="button" data-action="export">Export</button>
+              </div>` : ""}
+              ${!everyday || !state.detailCollapsed ? `<button class="ghost-btn" type="button" data-action="toggle-detail">${state.detailCollapsed ? "Show detail" : "Close details"}</button>` : ""}
+              ${!everyday || canEdit() ? `<button class="secondary-btn" type="button" data-action="add" ${canEdit() ? "" : "disabled"}>${everyday ? (isProjectSection() ? "New project" : "New tender") : "New"}</button>` : ""}
+              <button class="ghost-btn" type="button" data-action="export">${everyday ? "Export CSV" : "Export"}</button>
             </div>
           </section>
 
-          ${renderWorkScopePanel(counterRecords)}
+          ${advanced ? renderWorkScopePanel(counterRecords) : ""}
 
           <div class="table-panel">
             <div class="table-head">
@@ -148799,9 +148806,9 @@ const state = {
             }
           </div>
 
-          ${renderOwnerFocusPanel(counterRecords)}
+          ${advanced ? renderOwnerFocusPanel(counterRecords) : ""}
 
-          ${renderActionQueue(records)}
+          ${advanced ? renderActionQueue(records) : ""}
         </section>
 
         ${state.detailCollapsed ? "" : renderDetail(selected)}
@@ -149197,7 +149204,7 @@ const state = {
         ${options
           .map(
             (option) =>
-              `<option value="${escapeHtml(option)}" ${option === value ? "selected" : ""}>${escapeHtml(option)}</option>`,
+              `<option value="${escapeHtml(option)}" ${option === value ? "selected" : ""}>${escapeHtml(connectedWorkspace && option === "All" ? ({ status: "All statuses", category: "All categories", type: "All types" }[name] || option) : option)}</option>`,
           )
           .join("")}
       </select>
@@ -158366,7 +158373,17 @@ const state = {
       return;
     }
     if (action === "reset") resetDemo();
-    if (action === "add") addRecord();
+    if (action === "toggle-tracker-tools" && connectedWorkspace) {
+      state.showTrackerTools = !state.showTrackerTools;
+      if (!state.showTrackerTools) Object.assign(state.filters, { type: "All", category: "All", lane: "All lanes" });
+      render();
+      app.querySelector('[data-action="toggle-tracker-tools"]')?.focus();
+      return;
+    }
+    if (action === "add") {
+      if (connectedWorkspace && canEdit()) state.detailCollapsed = false;
+      addRecord();
+    }
     if (action === "export") exportCsv();
     if (action === "export-insights") exportInsightsPack();
     if (action === "export-dispatch") exportInsightDispatch();
@@ -158378,6 +158395,7 @@ const state = {
     }
     if (action === "select") {
       state.selectedId = button.dataset.id;
+      if (connectedWorkspace) state.detailCollapsed = false;
       if (isInsightSection()) {
         const record = state.data.records.find((item) => item.id === button.dataset.id);
         state.view = record?.type === "Project" ? "Projects" : "Tenders";
@@ -158398,6 +158416,7 @@ const state = {
       if (!canAccessView(destination)) return;
       openView(destination);
       state.selectedId = record.id;
+      state.detailCollapsed = false;
       render();
       return;
     }
@@ -158417,8 +158436,14 @@ const state = {
       return;
     }
     if (filter === "search") {
+      const cursor = event.target.selectionStart;
       state.filters.search = event.target.value;
       renderShell();
+      if (connectedWorkspace) {
+        const search = app.querySelector('[data-filter="search"]');
+        search?.focus();
+        if (cursor !== null) search?.setSelectionRange(cursor, cursor);
+      }
     }
     if (event.target.matches("textarea[data-field]")) {
       updateRecord(event.target.dataset.id, event.target.dataset.field, event.target.value);

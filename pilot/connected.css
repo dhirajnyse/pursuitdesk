@@ -62,3 +62,9 @@ body { padding-bottom: 58px; }
 .everyday-deadlines ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .everyday-deadlines li + li { border-top: 1px solid #e1ebe6; }
 .everyday-deadlines li button { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; gap: 6px 16px; text-align: left; color: inherit; background: none; border: 0; padding: 10px 4px; cursor: pointer; }
+.everyday-workspace .tracker-simple { grid-template-columns: minmax(0, 1fr); }
+.everyday-workspace .tracker-simple > .workbench { min-width: 0; grid-column: auto; }
+.everyday-workspace .tracker-simple > .detail-panel { grid-column: auto; }
+@media (min-width: 1261px) {
+  .everyday-workspace .tracker-simple:not(.detail-collapsed) { grid-template-columns: minmax(0, 1fr) minmax(285px, 320px); }
+}
