@@ -15764,17 +15764,23 @@ const state = {
     const section = sideRailSectionForView(view);
     if (!section || !hasSectionAccess(section.key)) return "";
     const active = state.view === section.view;
-    const label = navSectionLabel(section);
+    const label = connectedWorkspace && view === "Command" ? "Home" : navSectionLabel(section);
     return `
       <button class="side-rail-link tone-${escapeHtml(roomNavTone(section.view))} ${active ? "active" : ""}" type="button" data-view="${escapeHtml(section.view)}" aria-label="${escapeHtml(label)}">
         <span>${escapeHtml(label)}</span>
-        <small>${escapeHtml(roomNavNote(section.view))}</small>
+        ${connectedWorkspace ? "" : `<small>${escapeHtml(roomNavNote(section.view))}</small>`}
       </button>
     `;
   }
 
   function renderSideNavigation(company) {
-    const groups = SIDE_RAIL_GROUPS
+    const dailyViews = ["Command", "Tenders", "Projects", "Intake", "Reports"];
+    const sourceGroups = connectedWorkspace
+      ? [{ label: "Daily work", views: dailyViews }, ...SIDE_RAIL_GROUPS.map((group) => ({
+        ...group, views: group.views.filter((view) => !dailyViews.includes(view)),
+      }))]
+      : SIDE_RAIL_GROUPS;
+    const groups = sourceGroups
       .map((group) => {
         const items = group.views.map(renderSideRailItem).filter(Boolean);
         return items.length ? { ...group, items } : null;
@@ -15789,10 +15795,15 @@ const state = {
             <small>${escapeHtml(company.name)}</small>
           </span>
         </button>
-        ${renderSideRailFocusPanel()}
+        ${connectedWorkspace ? "" : renderSideRailFocusPanel()}
         <div class="side-rail-scroll">
           ${groups
-            .map((group) => `
+            .map((group) => connectedWorkspace && group.label !== "Daily work" ? `
+              <details class="side-rail-group everyday-nav-group" ${group.views.includes(state.view) ? "open" : ""}>
+                <summary>${escapeHtml(group.label)}</summary>
+                <div class="side-rail-group-links">${group.items.join("")}</div>
+              </details>
+            ` : `
               <section class="side-rail-group" aria-label="${escapeHtml(group.label)} navigation">
                 <span class="side-rail-group-label">${escapeHtml(group.label)}</span>
                 <div class="side-rail-group-links">
@@ -16308,6 +16319,7 @@ const state = {
   }
 
   function renderCalmNavigationPath() {
+    if (connectedWorkspace) return "";
     const flow = calmNavFlowForView();
     const nextStep = calmNavNextStep(flow);
     return `
@@ -16758,7 +16770,7 @@ const state = {
     const scopedMetrics = sectionMetrics(sectionRecords());
     const viewTitle =
       state.view === "Command"
-        ? "Command center"
+        ? connectedWorkspace && !state.showDetailedCommand ? "Home" : "Command center"
         : state.view === "Autopilot"
         ? "Pursuit autopilot"
         : state.view === "Time Machine"
@@ -16865,7 +16877,7 @@ const state = {
           ? "Manage launch pricing, seats, subscription packaging, and the upgrade path from demo workspace to paid company plan."
         : `${records.length} records in view. Track references, clients, owners, dates, categories, and status without losing the spreadsheet speed.`;
     app.innerHTML = `
-      <div class="shell shell-rail-${escapeHtml(state.navRailSide)}">
+      <div class="shell shell-rail-${escapeHtml(state.navRailSide)} ${connectedWorkspace ? "everyday-workspace" : ""}">
         ${renderSideNavigation(company)}
         <div class="workspace-frame">
         <header class="topbar">
@@ -16873,7 +16885,7 @@ const state = {
             <span>${escapeHtml(BUILD_VERSION)} workspace</span>
             <strong>${escapeHtml(viewTitle)}</strong>
           </div>
-          <div class="status-strip">
+          <div class="status-strip" ${connectedWorkspace ? "hidden" : ""}>
             ${
               canAdmin()
                 ? `<button class="status-pill build-version-pill build-version-btn" type="button" data-action="open-build-phase" title="Open ${escapeHtml(BUILD_VERSION)} build tracker">Build ${escapeHtml(BUILD_VERSION)}</button>`
@@ -16896,7 +16908,7 @@ const state = {
 
         <main class="main">
           ${renderPreviewBanner()}
-          <section class="workspace-header">
+          <section class="workspace-header" ${connectedWorkspace && state.view === "Command" && !state.showDetailedCommand ? "hidden" : ""}>
             <div class="workspace-title">
               <h1>${escapeHtml(viewTitle)}</h1>
               <p>${escapeHtml(viewCopy)}</p>
@@ -86023,11 +86035,52 @@ const state = {
       signals,
     };
   }
+  function renderEverydayHome() {
+    const destinations = [
+      ["Tenders", "Track opportunities and submissions"],
+      ["Projects", "Review delivery and milestones"],
+      ["Intake", "Capture and review new requests"],
+      ["Reports", "See how work is progressing"],
+    ].filter(([view]) => canAccessView(view));
+    const records = companyRecords().filter((record) => canAccessView(record.type === "Project" ? "Projects" : "Tenders"));
+    const today = new Date();
+    const dateKey = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+    const todayKey = dateKey(today);
+    const horizon = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 14);
+    const closed = new Set(["Completed", "Cancelled", "Regret", "Awarded"]);
+    const due = records.filter((record) => /^\d{4}-\d{2}-\d{2}$/.test(record.endDate)
+      && record.endDate <= dateKey(horizon) && !closed.has(record.status))
+      .sort((a, b) => a.endDate.localeCompare(b.endDate));
+    return `
+      <section class="everyday-home">
+        <header class="everyday-intro">
+          <div><h1>Home</h1><p>${escapeHtml(state.data.company.name)}</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-detailed-command">Command Center</button>
+        </header>
+        <div class="everyday-cards">
+          ${destinations.map(([view, description]) => `
+            <button type="button" data-view="${view}"><strong>${view}</strong><span>${description}</span><span aria-hidden="true">→</span></button>
+          `).join("")}
+        </div>
+        <section class="everyday-deadlines">
+          <h2>Deadlines</h2>
+          <p>Overdue and due in the next 14 days</p>
+          ${due.length ? `<ul>${due.slice(0, 6).map((record) => `
+            <li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">
+              <strong>${escapeHtml(record.title || record.reference || "Untitled record")}</strong>
+              <span>${escapeHtml(record.endDate)}${record.endDate < todayKey ? " · Overdue" : ""}</span>
+            </button></li>`).join("")}</ul>` : "<p>No upcoming or overdue deadlines.</p>"}
+        </section>
+      </section>`;
+  }
+
   function renderCommandCenterPage() {
+    if (connectedWorkspace && !state.showDetailedCommand) return renderEverydayHome();
     const model = cachedRenderModel("commandCenterFast", () => buildCommandFastModel());
     const autopilot = cachedRenderModel("commandFastAutopilot", () => buildCommandFastAutopilotModel(model));
     return `
       <section class="command-center">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-detailed-command">Back to home</button>' : ""}
         <section class="command-console">
           <div>
             <span class="panel-label">Executive command</span>
@@ -158331,6 +158384,22 @@ const state = {
         syncViewRoute(state.view);
       }
       render();
+    }
+    if (action === "toggle-detailed-command" && connectedWorkspace) {
+      state.showDetailedCommand = !state.showDetailedCommand;
+      render();
+      scrollToTop();
+      return;
+    }
+    if (action === "home-open-record" && connectedWorkspace) {
+      const record = companyRecords().find((item) => item.id === button.dataset.id);
+      if (!record) return;
+      const destination = record.type === "Project" ? "Projects" : "Tenders";
+      if (!canAccessView(destination)) return;
+      openView(destination);
+      state.selectedId = record.id;
+      render();
+      return;
     }
     if (action === "delete") deleteRecord(button.dataset.id);
     if (action === "delete-user") deleteUser(button.dataset.userId);

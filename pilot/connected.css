@@ -42,3 +42,23 @@ body { padding-bottom: 58px; }
 @media (max-width: 600px) {
   .workspace-sync { right: 10px; bottom: 10px; max-width: calc(100vw - 20px); }
 }
+.everyday-workspace .side-rail-link { min-height: 38px; padding-block: 7px; }
+.everyday-workspace .side-rail-group { gap: 5px; }
+.everyday-nav-group > summary { cursor: pointer; padding: 7px 4px; font-weight: 650; }
+.everyday-home { max-width: 1060px; margin-inline: auto; display: grid; gap: 20px; }
+.everyday-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.everyday-intro h1 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.35rem); }
+.everyday-intro p, .everyday-deadlines p { margin: 4px 0; color: #4b625c; }
+.everyday-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.everyday-cards button, .everyday-deadlines {
+  color: #183b34; background: #fff; border: 1px solid #cbdad4; border-radius: 14px; padding: 16px;
+}
+.everyday-cards button { cursor: pointer; text-align: left; display: grid; gap: 6px; grid-template-columns: 1fr auto; }
+.everyday-cards strong { font-size: 1.05rem; }
+.everyday-cards button span:nth-child(2) { grid-column: 1; color: #4b625c; }
+.everyday-cards button span:last-child { grid-column: 2; grid-row: 1; }
+.everyday-cards button:hover, .everyday-deadlines button:hover { background: #edf8f3; }
+.everyday-deadlines h2 { margin: 0; font-size: 1.2rem; }
+.everyday-deadlines ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.everyday-deadlines li + li { border-top: 1px solid #e1ebe6; }
+.everyday-deadlines li button { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; gap: 6px 16px; text-align: left; color: inherit; background: none; border: 0; padding: 10px 4px; cursor: pointer; }
