@@ -1,0 +1,12 @@
+**
+!app.js
+!styles.css
+!assets/
+!assets/pursuitdesk-mark.svg
+!assets/pursuitdesk-logo-3d.svg
+!pilot/
+!pilot/*.mjs
+!pilot/workspace.html
+!pilot/workspace-*.js
+!pilot/connected.css
+!pilot/Dockerfile

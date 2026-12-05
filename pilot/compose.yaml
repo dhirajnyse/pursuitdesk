@@ -1,0 +1,24 @@
+services:
+  workspace:
+    build:
+      context: ..
+      dockerfile: pilot/Dockerfile
+    environment:
+      PILOT_PUBLIC_ORIGIN: https://${PILOT_DOMAIN:?Set PILOT_DOMAIN to your staging hostname}
+    volumes:
+      - workspace-data:/var/lib/pursuitdesk
+    restart: unless-stopped
+  proxy:
+    image: caddy:2
+    environment:
+      PILOT_DOMAIN: ${PILOT_DOMAIN:?Set PILOT_DOMAIN to your staging hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy-data:/data
+    restart: unless-stopped
+volumes:
+  workspace-data:
+  proxy-data:

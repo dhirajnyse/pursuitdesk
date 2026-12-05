@@ -44,6 +44,19 @@ EOI,SYN-100,Example Client,Warehouse survey,Survey,Open,2026-12-05,2026-12-19,Pi
 
 ## Staging and recovery
 
+The supplied Compose setup runs the workspace and its HTTPS proxy on one Linux server. Point a staging DNS name at the server and allow inbound ports 80 and 443. Set `PILOT_DOMAIN` to that hostname. From the repository root, build and provision a fresh workspace:
+
+```sh
+docker compose -f pilot/compose.yaml build
+read -rs PILOT_ADMIN_PASSWORD
+export PILOT_ADMIN_PASSWORD
+docker compose -f pilot/compose.yaml run --rm -e PILOT_ADMIN_PASSWORD workspace node pilot/cli.mjs setup --company 'Pilot Company' --email 'admin@example.test' --name 'Pilot Admin'
+unset PILOT_ADMIN_PASSWORD
+docker compose -f pilot/compose.yaml up -d
+```
+
+Open the staging hostname and sign in. Only the HTTPS proxy publishes ports. The database stays on a named volume and the build excludes repository workbooks and demo records.
+
 - Run `npm run check` for the public demo and `npm run pilot:test` for the full workspace, server, and database.
 - For a shared staging server, put the pilot behind an HTTPS reverse proxy, use a separate persistent data directory writable only to the service account, and set `PILOT_SECURE_COOKIES=1` and `PILOT_PUBLIC_ORIGIN=https://your-pilot-host.example`. Forward traffic to the configured listen address and keep the backend listener private. Run one pilot process against its own database.
 - Keep database backups in a private, access-controlled location. A backup includes account and session state as well as records. For a restore drill use synthetic accounts. If restoring production data after an incident, invalidate restored sessions before reopening access.
