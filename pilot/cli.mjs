@@ -130,12 +130,27 @@ function verifyBackup() {
   }
 }
 
+function revokeRestoredSessions() {
+  const { confirm } = getOptions({ confirm: { type: "boolean" } });
+  if (!confirm) throw new Error("Pass --confirm to sign out all accounts in the selected database.");
+  requirePrivateLocation(databasePath);
+  const db = new DatabaseSync(databasePath, { open: false });
+  try {
+    db.open();
+    const result = db.prepare("DELETE FROM sessions").run();
+    console.log(`Revoked ${result.changes} sessions. Account passwords and workspace records were preserved.`);
+  } finally {
+    if (db.isOpen) db.close();
+  }
+}
+
 try {
   if (command === "setup") await setup();
   else if (command === "start") await start();
   else if (command === "backup") await makeBackup();
   else if (command === "verify-backup") verifyBackup();
-  else throw new Error("Expected setup, start, backup, or verify-backup.");
+  else if (command === "revoke-sessions") revokeRestoredSessions();
+  else throw new Error("Expected setup, start, backup, verify-backup, or revoke-sessions.");
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

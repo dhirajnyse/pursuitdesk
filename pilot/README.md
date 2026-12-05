@@ -55,3 +55,5 @@ npm run pilot:verify-backup -- --file 'C:\private-backups\pursuitdesk-rehearsal.
 ```
 
 To rehearse restoring, create an empty data directory, copy the verified backup into it as `pursuitdesk.sqlite`, and start the pilot with `PILOT_DATA_DIR` pointing at that directory and an unused port. Keep the original instance available while testing the restored copy.
+
+With `PILOT_DATA_DIR` pointing to the restored directory, run `node pilot/cli.mjs revoke-sessions --confirm` before opening the restored instance to users. This requires everyone to sign in again.
