@@ -125630,6 +125630,7 @@ const state = {
   }
 
   function renderReportsPage() {
+    if (connectedWorkspace && !state.showDetailedReports) return renderEverydayReports();
     const report = cachedRenderModel("report", () => buildReportModel());
     return `
       <section class="reports-room">
@@ -125640,6 +125641,7 @@ const state = {
             <p>Generated on ${escapeHtml(report.reportDate)} from the live PursuitDesk workspace. Use this view for weekly review, client updates, and management handoff.</p>
           </div>
           <div class="report-actions">
+            ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-detailed-reports">Back to report summary</button>' : ""}
             <button class="secondary-btn" type="button" data-action="print-report">Print report</button>
             <button class="ghost-btn" type="button" data-view="Reminders">Open reminders</button>
             <button class="ghost-btn" type="button" data-view="Clients">Open clients</button>
@@ -125741,6 +125743,44 @@ const state = {
         </div>
       </section>
     `;
+  }
+
+  function renderEverydayReports() {
+    const records = companyRecords().filter((record) => !isClosedRecord(record))
+      .map((record) => ({ record, days: recordDueDays(record) }))
+      .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+    const groups = [
+      ["open", "Open work", records],
+      ["overdue", "Overdue", records.filter(({ days }) => days !== null && days < 0)],
+      ["unassigned", "No owner", records.filter(({ record }) => !String(record.owner || "").trim())],
+    ];
+    const [key, label, rows] = groups.find(([id]) => id === state.reportSummaryFilter) || groups[0];
+    const limit = state.reportSummaryLimit || 20;
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro">
+          <div><h2>Work summary</h2><p>See what needs attention and who owns it.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-detailed-reports">Detailed reports</button>
+        </div>
+        <div class="everyday-cards" role="group" aria-label="Filter work summary">
+          ${groups.map(([id, name, items]) => `
+            <button type="button" data-report-summary="${id}" aria-pressed="${id === key}">
+              <strong>${name}</strong><span>${items.length} records</span><span aria-hidden="true">→</span>
+            </button>`).join("")}
+        </div>
+        <section class="everyday-deadlines">
+          <h2>${label}</h2>
+          ${rows.length ? `<ul>${rows.slice(0, limit).map(({ record, days }) => {
+            const title = escapeHtml(record.title || record.reference || "Untitled record");
+            const details = `<span>${escapeHtml(record.owner || "Unassigned")} · ${escapeHtml(record.endDate ? formatDate(record.endDate) : "No due date")}${days !== null && days < 0 ? " · Overdue" : ""}</span>`;
+            const destination = record.type === "Project" ? "Projects" : "Tenders";
+            return canAccessView(destination)
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}"><strong>${title}</strong>${details}</button></li>`
+              : `<li class="report-readonly-row"><strong>${title}</strong> ${details}</li>`;
+          }).join("")}</ul>` : "<p>No records match this view.</p>"}
+          ${rows.length > limit ? '<button class="ghost-btn" type="button" data-action="show-more-report-rows">Show more records</button>' : ""}
+        </section>
+      </section>`;
   }
 
   function renderReportSplit(report) {
@@ -151230,7 +151270,7 @@ const state = {
 
   document.addEventListener("click", (event) => {
     const button = event.target.closest(
-      "[data-action], [data-view], [data-quick-status], [data-work-scope], [data-owner-filter], [data-insight-lens], [data-membership-plan], [data-billing-term], [data-density], [data-tracker-mode]",
+      "[data-action], [data-view], [data-report-summary], [data-quick-status], [data-work-scope], [data-owner-filter], [data-insight-lens], [data-membership-plan], [data-billing-term], [data-density], [data-tracker-mode]",
     );
     const row = event.target.closest(".tracker-table tbody tr");
     if (event.target.classList.contains("quick-search-backdrop")) {
@@ -151240,7 +151280,9 @@ const state = {
       return;
     }
     if (!button && row && !event.target.closest("button, select, input, textarea, [contenteditable]")) {
+      if (connectedWorkspace && recordFormHasEdits() && !window.confirm("Discard your unsaved record edits?")) return;
       state.selectedId = row.dataset.id;
+      if (connectedWorkspace) state.detailCollapsed = false;
       render();
       return;
     }
@@ -158553,6 +158595,19 @@ const state = {
       state.showDetailedCommand = !state.showDetailedCommand;
       render();
       scrollToTop();
+      return;
+    }
+    if (connectedWorkspace && (button.dataset.reportSummary || action === "show-more-report-rows" || action === "toggle-detailed-reports")) {
+      if (button.dataset.reportSummary) {
+        state.reportSummaryFilter = button.dataset.reportSummary;
+        state.reportSummaryLimit = 20;
+      } else if (action === "show-more-report-rows") {
+        state.reportSummaryLimit = (state.reportSummaryLimit || 20) + 20;
+      } else {
+        state.showDetailedReports = !state.showDetailedReports;
+      }
+      render();
+      if (button.dataset.reportSummary) app.querySelector('[data-report-summary][aria-pressed="true"]')?.focus();
       return;
     }
     if (action === "home-open-record" && connectedWorkspace) {
