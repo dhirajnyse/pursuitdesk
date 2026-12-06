@@ -16893,7 +16893,7 @@ const state = {
         <div class="workspace-frame">
         <header class="topbar">
           <div class="topbar-current">
-            <span>${escapeHtml(BUILD_VERSION)} workspace</span>
+            ${connectedWorkspace ? "" : `<span>${escapeHtml(BUILD_VERSION)} workspace</span>`}
             <strong>${escapeHtml(viewTitle)}</strong>
           </div>
           <div class="status-strip" ${connectedWorkspace ? "hidden" : ""}>
@@ -16908,7 +16908,7 @@ const state = {
           </div>
           <div class="topbar-actions">
             ${renderRoomsTopUtility()}
-            <button class="ghost-btn top-utility-btn rail-side-toggle" type="button" data-action="toggle-nav-rail-side" title="Switch the navigation rail side">Rail: ${state.navRailSide === "right" ? "Right" : "Left"}</button>
+            ${connectedWorkspace ? "" : `<button class="ghost-btn top-utility-btn rail-side-toggle" type="button" data-action="toggle-nav-rail-side" title="Switch the navigation rail side">Rail: ${state.navRailSide === "right" ? "Right" : "Left"}</button>`}
             <div class="account-actions">
               ${renderAccountActions()}
             </div>
@@ -16922,7 +16922,7 @@ const state = {
           <section class="workspace-header" ${connectedWorkspace && (state.view === "Home" || (state.view === "Command" && !state.showDetailedCommand)) ? "hidden" : ""}>
             <div class="workspace-title">
               <h1>${escapeHtml(viewTitle)}</h1>
-              <p>${escapeHtml(viewCopy)}</p>
+              ${connectedWorkspace && ["Tenders", "Projects", "Intake", "Reports", "Build Phase"].includes(state.view) ? "" : `<p>${escapeHtml(viewCopy)}</p>`}
             </div>
             ${renderHeaderSummaryForView(state.view, scopedMetrics)}
           </section>
@@ -17039,6 +17039,20 @@ const state = {
         <div class="user-pill preview-pill">Previewing ${escapeHtml(state.user.name)} / ${escapeHtml(state.user.role)}</div>
         <button class="secondary-btn preview-exit-btn" type="button" data-action="exit-preview">Exit preview</button>
       `;
+    }
+    if (connectedWorkspace) {
+      return `
+        <details class="workspace-account-menu">
+          <summary class="ghost-btn">Account</summary>
+          <div class="workspace-account-panel">
+            <p><strong>${escapeHtml(state.user.name)}</strong><br>${escapeHtml(state.user.role)}</p>
+            <button type="button" data-action="reset">Refresh workspace</button>
+            <button type="button" data-action="workspace-change-password">Change password</button>
+            <button type="button" data-action="toggle-nav-rail-side">Move sidebar ${state.navRailSide === "right" ? "left" : "right"}</button>
+            <button type="button" data-action="toggle-serenity-mode">${state.serenityMode ? "Turn off calm display" : "Calm display"}</button>
+            <button type="button" data-action="logout">Sign out</button>
+          </div>
+        </details>`;
     }
     return `
       ${renderAdminToolsTray()}
@@ -149906,9 +149920,9 @@ const state = {
         <button class="float-btn search-float" type="button" data-action="open-quick-search" aria-label="Open quick search" title="Search or jump">
           <span class="search-icon" aria-hidden="true"></span>
         </button>
-        <button class="float-btn arrow-float" type="button" data-action="scroll-page" aria-label="Scroll page" title="Scroll">
+        ${connectedWorkspace ? "" : `<button class="float-btn arrow-float" type="button" data-action="scroll-page" aria-label="Scroll page" title="Scroll">
           <span class="arrow-icon" aria-hidden="true"></span>
-        </button>
+        </button>`}
       </div>
     `;
   }
@@ -158521,6 +158535,11 @@ const state = {
       state.roomMemory = loadRoomMemory(null);
       persistSession(null);
       render();
+      return;
+    }
+    if (action === "workspace-change-password" && connectedWorkspace) {
+      button.closest("details").open = false;
+      connectedWorkspace.openPasswordDialog();
       return;
     }
     if (action === "open-quick-search") {

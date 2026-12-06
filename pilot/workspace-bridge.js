@@ -27,7 +27,6 @@
   let notice;
   let noticeMessage;
   let noticeActions;
-  const readyActions = [["Refresh", reload], ["Change password", openPasswordDialog]];
 
   const bridge = {
     data: emptyData(),
@@ -39,6 +38,7 @@
     signOut,
     changePassword,
     reload,
+    openPasswordDialog,
     addUser: (user) => changeUser("/api/users", "POST", { ...user, role: user.role.toLowerCase() }),
     updateUser: (id, field, value) => changeUser(userPath(id), "PATCH", { [field]: field === "role" ? value.toLowerCase() : value }),
     updateUserAccess: (id, access) => changeUser(userPath(id), "PATCH", { access }),
@@ -144,7 +144,6 @@
       latest = structuredClone(acknowledged);
       window.addEventListener("beforeunload", warnBeforeLeaving);
       window.addEventListener("focus", recheckWorkspace);
-      show("ready", "Workspace connected.", readyActions);
     } catch (error) {
       if (error.status === 401) return;
       show("error", `Could not open the workspace. ${error.message}`, [["Retry", reload]]);
@@ -217,7 +216,7 @@
     if (failure) return;
     if (!activeSave && !hasChanges()) {
       clearTimeout(saveTimer);
-      show("saved", "All changes saved.", readyActions);
+      show("saved", "All changes saved.");
       return;
     }
     show("saving", "Saving changes…");
@@ -252,7 +251,7 @@
         }
         acknowledged = { ...submitted, audit: [...acknowledgedAudit.values()] };
       }
-      show("saved", "All changes saved.", readyActions);
+      show("saved", "All changes saved.");
     } catch (error) {
       failure = error;
       showSaveFailure(error);
@@ -423,7 +422,7 @@
       if (self.id !== principal.id || self.companyId !== principal.companyId || self.role !== principal.role || !sameAccess) {
         reload();
       } else if (workspace.revision !== revision) {
-        show("updates", "New workspace updates are available.", readyActions);
+        show("updates", "New workspace updates are available.", [["Refresh", reload]]);
       }
     } catch (error) {
       if (error.status === 401 && !activeSave && !hasChanges() && !failure) reload();

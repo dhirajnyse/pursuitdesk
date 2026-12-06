@@ -103,3 +103,14 @@ body { padding-bottom: 58px; }
 .home-pipeline-value dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
 .tender-type-tabs { align-self: start; margin-bottom: 8px; }
 .tender-type-tabs [aria-pressed="true"] { background: #0b695b; color: #fff; }
+.workspace-account-menu { position: relative; }
+.workspace-account-menu > summary { cursor: pointer; }
+.workspace-account-panel {
+  position: absolute; z-index: 20; inset-inline-end: 0; top: calc(100% + 8px);
+  width: 220px; max-width: calc(100vw - 24px); display: grid; gap: 3px;
+  padding: 9px; background: #fff; border: 1px solid #cbdad4; border-radius: 10px;
+  box-shadow: 0 10px 30px #17372b25;
+}
+.workspace-account-panel p { margin: 0; padding: 6px 8px; overflow-wrap: anywhere; }
+.workspace-account-panel button { text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 5px; cursor: pointer; padding: 8px; }
+.workspace-account-panel button:hover, .workspace-account-panel button:focus-visible { background: #edf8f3; }
