@@ -20204,12 +20204,13 @@ const state = {
 
   function buildRiskControlModel() {
     const records = companyRecords().filter((record) => !isClosedRecord(record));
+    const highValueFloor = highValueThreshold(records);
     const risks = records
       .map((record) => {
         const days = recordDueDays(record);
         const amount = Number(record.valueAmount) || 0;
         const missingCount = [record.owner, record.endDate, record.category, record.sourceSheet].filter((value) => !value).length;
-        const score = Math.max(5, Math.min(100, Math.round((days !== null && days < 0 ? 42 : 0) + missingCount * 13 + (amount >= highValueThreshold(records) ? 22 : 6))));
+        const score = Math.max(5, Math.min(100, Math.round((days !== null && days < 0 ? 42 : 0) + missingCount * 13 + (amount >= highValueFloor ? 22 : 6))));
         const tone = score >= 75 ? "red" : score >= 55 ? "amber" : score >= 35 ? "blue" : "green";
         return { amount, days, missingCount, record, score, tone };
       })
@@ -20222,6 +20223,7 @@ const state = {
   }
 
   function renderRiskControlPage() {
+    if (connectedWorkspace && !state.showDetailedRisk) return renderRiskFollowUp();
     const model = buildRiskControlModel();
     const renderRisk = (risk) => `
       <article class="action-card tone-${escapeHtml(risk.tone)}">
@@ -20232,6 +20234,7 @@ const state = {
     `;
     return `
       <section class="risk-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-risk-details">Back to risk follow-up</button>' : ""}
         <div class="command-hero risk-hero">
           <div>
             <span class="metric-label">Risk control</span>
@@ -20252,6 +20255,40 @@ const state = {
         </article>
       </section>
     `;
+  }
+
+  function renderRiskFollowUp() {
+    const records = companyRecords().filter((record) => !isClosedRecord(record))
+      .map((record) => ({ record, days: recordDueDays(record) }))
+      .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+    const groups = [
+      ["overdue", "Overdue", ({ days }) => days !== null && days < 0],
+      ["owner", "No owner", ({ record }) => !String(record.owner || "").trim()],
+      ["date", "No due date", ({ days }) => days === null],
+    ].map(([key, label, matches]) => [key, label, records.filter(matches)]);
+    const [key, label, rows] = groups.find(([name]) => name === state.riskFollowUpFilter) || groups[0];
+    const limit = state.riskFollowUpLimit || 20;
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro"><div><h2>Risk follow-up</h2><p>Find open work that needs a date, an owner, or a status check.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-risk-details">Risk analysis</button>
+        </div>
+        <div class="everyday-cards" role="group" aria-label="Risk follow-up filter">
+          ${groups.map(([name, title, items]) => `<button type="button" data-action="filter-risk-followup" data-group="${name}" aria-pressed="${name === key}">
+            <strong>${title}</strong><span>${items.length} records</span><span aria-hidden="true">→</span></button>`).join("")}
+        </div>
+        <section class="everyday-deadlines">
+          <h2>${label}</h2>
+          ${rows.length ? `<ul>${rows.slice(0, limit).map(({ record, days }) => {
+            const title = escapeHtml(record.title || record.reference || "Untitled record");
+            const summary = `<strong>${title}</strong><span>${escapeHtml(record.owner || "Unassigned")} · ${escapeHtml(dueLabel(days))}</span>`;
+            return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+              : `<li class="report-readonly-row">${summary}</li>`;
+          }).join("")}</ul>` : "<p>No open records in this group.</p>"}
+          ${rows.length > limit ? '<button class="ghost-btn" type="button" data-action="more-risk-followup">Show more records</button>' : ""}
+        </section>
+      </section>`;
   }
 
   function buildCommandCenterModel() {
@@ -104846,7 +104883,7 @@ const state = {
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
-        ["Deadline follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders groups overdue and undated records. Both open the tracker record directly when access allows.", "green"],
+        ["Follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders and Risk highlight records that need a deadline or owner and link to the tracker when access allows.", "green"],
         ["Evidence and agreements", "Verified locally", "Documents and Contracts show gaps and link to the tracker, where authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
@@ -159456,6 +159493,17 @@ const state = {
       if (action === "more-contract-records") state.contractRegisterLimit = (state.contractRegisterLimit || 20) + 20;
       render();
       if (action === "filter-contract-register") app.querySelector('[data-action="filter-contract-register"][aria-pressed="true"]')?.focus();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-risk-details", "filter-risk-followup", "more-risk-followup"].includes(action)) {
+      if (action === "toggle-risk-details") state.showDetailedRisk = !state.showDetailedRisk;
+      if (action === "filter-risk-followup") {
+        state.riskFollowUpFilter = button.dataset.group;
+        state.riskFollowUpLimit = 20;
+      }
+      if (action === "more-risk-followup") state.riskFollowUpLimit = (state.riskFollowUpLimit || 20) + 20;
+      render();
+      if (action === "filter-risk-followup") app.querySelector('[data-action="filter-risk-followup"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
