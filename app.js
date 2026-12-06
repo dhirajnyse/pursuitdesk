@@ -118372,6 +118372,28 @@ const state = {
 
   function renderIntakeDeskPage() {
     const model = buildIntakeModel();
+    if (connectedWorkspace) {
+      return `
+        <section class="everyday-intake">
+          <article class="info-panel">
+            <div class="info-head">
+              <h2>Requests</h2>
+              ${canEdit() ? '<button class="secondary-btn" type="button" data-action="new-intake-request">New request</button>' : ""}
+            </div>
+            <p>${model.cleanPending.length} ready to convert · ${model.blocked.length} need information</p>
+            ${renderIntakeQueue(model.requests)}
+          </article>
+          ${canEdit() && state.intakeEditorOpen ? `
+            <article class="info-panel" id="intakeFormPanel">
+              <div class="info-head">
+                <h2>${state.intakeEditId ? "Edit request" : "New request"}</h2>
+                <button class="ghost-btn" type="button" data-action="close-intake-editor">Cancel</button>
+              </div>
+              <p>Add a reference, client, title, category, due date, and owner to convert the request.</p>
+              ${renderIntakeForm()}
+            </article>` : ""}
+        </section>`;
+    }
     return `
       <section class="intake-desk">
         <section class="intake-console">
@@ -118547,8 +118569,8 @@ const state = {
           </label>
         </div>
         <div class="intake-form-actions">
-          <button class="primary-btn" type="submit" ${disabled}>Submit request</button>
-          <button class="ghost-btn" type="reset" ${disabled}>Clear</button>
+          <button class="primary-btn" type="submit" ${disabled}>${connectedWorkspace ? "Save request" : "Submit request"}</button>
+          ${connectedWorkspace ? "" : `<button class="ghost-btn" type="reset" ${disabled}>Clear</button>`}
         </div>
       </form>
     `;
@@ -118568,13 +118590,22 @@ const state = {
                 <span>${escapeHtml(request.status)}</span>
                 <strong>${escapeHtml(request.title || request.reference || "Untitled request")}</strong>
                 <em>${escapeHtml([request.reference, request.client, request.type, request.channel, request.endDate ? formatDate(request.endDate) : "No date"].filter(Boolean).join(" / "))}</em>
-                <small>${missing.length ? `Missing ${missing.join(", ")}` : `Ready score ${score}/100`}${converted ? ` / Converted to ${request.convertedRecordId}` : ""}</small>
+                <small>${connectedWorkspace
+                  ? (converted ? "Tracker record created" : missing.length ? `Needs ${missing.join(", ")}` : "Ready to convert")
+                  : `${missing.length ? `Missing ${missing.join(", ")}` : `Ready score ${score}/100`}${converted ? ` / Converted to ${request.convertedRecordId}` : ""}`}</small>
               </div>
               <div class="intake-row-actions">
+                ${connectedWorkspace ? `
+                  ${converted ? `<button class="mini-btn" type="button" data-action="home-open-record" data-id="${escapeHtml(request.convertedRecordId)}">Open record</button>` : ""}
+                  ${canEdit() && request.status !== "Approved" ? `
+                    <button class="mini-btn" type="button" data-action="edit-intake-request" data-id="${escapeHtml(request.id)}">Edit request</button>
+                    ${!missing.length && canAccessView(request.type === "Project" ? "Projects" : "Tenders") ? `<button class="mini-btn primary-mini" type="button" data-action="convert-intake" data-id="${escapeHtml(request.id)}">Create ${escapeHtml(request.type.toLowerCase())}</button>` : ""}
+                    <button class="mini-btn danger" type="button" data-action="delete-intake" data-id="${escapeHtml(request.id)}">Delete</button>` : ""}
+                ` : `
                 ${converted ? `<button class="mini-btn" type="button" data-action="open-related-record" data-id="${escapeHtml(request.convertedRecordId)}">Open</button>` : ""}
                 <button class="mini-btn primary-mini" type="button" data-action="convert-intake" data-id="${escapeHtml(request.id)}" ${canEdit() && request.status !== "Approved" && !missing.length ? "" : "disabled"}>Convert</button>
                 <button class="mini-btn" type="button" data-action="rework-intake" data-id="${escapeHtml(request.id)}" ${canEdit() && request.status !== "Approved" ? "" : "disabled"}>Rework</button>
-                <button class="mini-btn danger" type="button" data-action="delete-intake" data-id="${escapeHtml(request.id)}" ${canEdit() ? "" : "disabled"}>Del</button>
+                <button class="mini-btn danger" type="button" data-action="delete-intake" data-id="${escapeHtml(request.id)}" ${canEdit() ? "" : "disabled"}>Del</button>`}
               </div>
             </div>
           `;
@@ -150457,6 +150488,20 @@ const state = {
       approvedAt: "",
     };
     if (!Array.isArray(state.data.intakeRequests)) state.data.intakeRequests = [];
+    if (connectedWorkspace && state.intakeEditId) {
+      const existing = intakeRequests().find((item) => item.id === state.intakeEditId && item.status !== "Approved");
+      if (!existing) return;
+      for (const name of ["type", "reference", "client", "title", "category", "endDate", "valueText", "owner", "channel", "notes"]) {
+        if (formData.has(name)) existing[name] = request[name];
+      }
+      writeAudit("Intake updated", existing.reference || existing.title, "Request details updated.");
+      state.intakeEditId = null;
+      state.intakeEditorOpen = false;
+      persistData();
+      render();
+      return;
+    }
+    if (connectedWorkspace) state.intakeEditorOpen = false;
     state.data.intakeRequests.unshift(request);
     writeAudit("Intake submitted", request.reference || request.title || "New request", `${request.type} request captured from ${request.channel}.`, "", "teal");
     persistData();
@@ -158396,6 +158441,23 @@ const state = {
     if (action === "focus-intake-form") {
       document.getElementById("intakeFormPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
       requestAnimationFrame(() => document.querySelector("#intakeForm input[name='reference']")?.focus());
+      return;
+    }
+    if (connectedWorkspace && ["new-intake-request", "edit-intake-request", "close-intake-editor"].includes(action)) {
+      if (!canEdit()) return;
+      const request = action === "edit-intake-request"
+        ? intakeRequests().find((item) => item.id === button.dataset.id && item.status !== "Approved")
+        : null;
+      state.intakeEditId = request?.id || null;
+      state.intakeEditorOpen = action !== "close-intake-editor";
+      render();
+      const form = document.getElementById("intakeForm");
+      if (form && request) {
+        for (const input of form.elements) {
+          if (input.name && Object.hasOwn(request, input.name)) input.value = request[input.name];
+        }
+      }
+      form?.elements.namedItem("title")?.focus();
       return;
     }
     if (action === "convert-intake") {

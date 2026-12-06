@@ -78,3 +78,11 @@ body { padding-bottom: 58px; }
 .everyday-record .everyday-field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: 10px; }
 .everyday-record summary { cursor: pointer; padding-block: 6px; font-weight: 650; }
 .everyday-record details > * + * { margin-top: 10px; }
+.everyday-intake { display: grid; gap: 16px; max-width: 1060px; margin-inline: auto; }
+.everyday-intake .info-head h2 { margin: 0; font-size: 1.2rem; }
+.everyday-intake .intake-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.everyday-intake #intakeFormPanel { scroll-margin-top: 120px; }
+@media (max-width: 650px) {
+  .everyday-intake .intake-request-row, .everyday-intake .intake-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .everyday-intake .span-2 { grid-column: auto; }
+}
