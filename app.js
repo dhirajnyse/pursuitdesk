@@ -150387,8 +150387,20 @@ const state = {
   function renderEverydayRecord(record) {
     const editable = canEdit();
     const draft = record === state.newRecordDraft;
+    const owners = new Map();
+    if (editable) {
+      const names = [
+        state.user.name,
+        ...state.data.users.filter((user) => user.companyId === state.user.companyId && user.active !== false).map((user) => user.name),
+        ...companyRecords().map((item) => item.owner),
+      ];
+      for (const value of names) {
+        const name = String(value || "").trim();
+        if (name && !owners.has(name.toLowerCase())) owners.set(name.toLowerCase(), name);
+      }
+    }
     const field = (label, name, type = "text") => `
-      <label><span>${escapeHtml(label)}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"} ${draft && name === "title" ? "required" : ""}></label>`;
+      <label><span>${escapeHtml(label)}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"} ${draft && name === "title" ? "required" : ""} ${editable && name === "owner" ? 'list="record-owner-suggestions"' : ""}></label>`;
     const options = [...new Set([record.status, ...STATUS_OPTIONS])].filter(Boolean);
     return `
       <aside class="detail-panel everyday-record" aria-label="Record details">
@@ -150406,6 +150418,8 @@ const state = {
                 `<option value="${escapeHtml(status)}" ${status === record.status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
               ${field("Owner", "owner")}
             </div>
+            ${editable ? `<datalist id="record-owner-suggestions">${[...owners.values()].sort((a, b) => a.localeCompare(b)).map((name) =>
+              `<option value="${escapeHtml(name)}"></option>`).join("")}</datalist>` : ""}
             ${editable ? '<button class="ghost-btn assign-to-me" type="button" data-assign-to-me>Assign to me</button>' : ""}
             ${field("Due date", "endDate", "date")}
             ${userHasCommercialAccess(state.user) ? field(`Amount (${record.currency || state.data.company.currency || "AED"})`, "valueText") : ""}
