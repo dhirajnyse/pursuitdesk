@@ -152,3 +152,6 @@ body { padding-bottom: 58px; }
 .everyday-search h2 { margin: 0; font-size: 1.2rem; }
 .everyday-search .quick-search-results h3 { margin: 12px 0 5px; font-size: .9rem; }
 .everyday-search .quick-room-result > span:nth-child(2) { display: none; }
+.workspace-category-form { display: grid; gap: 10px; }
+.workspace-category-form h2, .workspace-category-form p { margin: 0; }
+.workspace-category-form textarea { width: 100%; padding: 8px; font: inherit; }

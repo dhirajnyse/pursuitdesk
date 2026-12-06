@@ -17141,6 +17141,7 @@ const state = {
             <p><strong>${escapeHtml(state.user.name)}</strong><br>${escapeHtml(state.user.role)}</p>
             <button type="button" data-action="reset">Refresh workspace</button>
             <button type="button" data-action="workspace-change-password">Change password</button>
+            ${canAdmin() ? '<button type="button" data-action="manage-workspace-categories">Manage categories</button>' : ""}
             <button type="button" data-action="toggle-nav-rail-side">Move sidebar ${state.navRailSide === "right" ? "left" : "right"}</button>
             <button type="button" data-action="toggle-serenity-mode">${state.serenityMode ? "Turn off calm display" : "Calm display"}</button>
             <button type="button" data-action="logout">Sign out</button>
@@ -17310,7 +17311,7 @@ const state = {
     if (!String(request.reference || "").trim()) missing.push("reference");
     if (!String(request.client || "").trim()) missing.push("client");
     if (!String(request.title || "").trim()) missing.push("title");
-    if (!String(request.category || "").trim()) missing.push("category");
+    if (!String(request.category || "").trim() || (connectedWorkspace && !workspaceCategories().includes(request.category))) missing.push("category");
     if (!String(request.endDate || "").trim()) missing.push("due date");
     if (!String(request.owner || "").trim()) missing.push("owner");
     return missing;
@@ -17877,6 +17878,7 @@ const state = {
       if (!reference) issues.push("Missing reference");
       if (!raw.client) issues.push("Missing client");
       if (!raw.title) issues.push("Missing title");
+      if (connectedWorkspace && !workspaceCategories().includes(raw.category)) issues.push("Choose a category from the workspace list.");
       if (duplicateKey && existingReferences.has(duplicateKey)) issues.push("Duplicate existing reference");
       if (duplicateKey && importedReferences.has(duplicateKey)) issues.push("Duplicate in import");
       if (duplicateKey) importedReferences.add(duplicateKey);
@@ -104767,6 +104769,7 @@ const state = {
         ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
+        ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
         ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
@@ -118717,7 +118720,8 @@ const state = {
           </label>
           <label>
             <span>Category</span>
-            <input name="category" placeholder="E&I, Software, Telecom..." required ${disabled}>
+            ${connectedWorkspace ? renderWorkspaceCategorySelect("", { required: true, disabled: !canEdit() })
+              : `<input name="category" placeholder="E&I, Software, Telecom..." required ${disabled}>`}
           </label>
           <label class="span-2">
             <span>Title</span>
@@ -149639,7 +149643,7 @@ const state = {
             ${renderRowChips(record)}
           </div>
         </td>
-        ${connectedWorkspace ? `<td class="tracker-category">${editableCell(record, "category")}</td>` : ""}
+        ${connectedWorkspace ? `<td class="tracker-category">${escapeHtml(record.category || "Uncategorized")}</td>` : ""}
         <td>${renderRecordSelect(record, "status", STATUS_OPTIONS, editable, true)}</td>
         <td>${renderDateCell(record.endDate)}</td>
         <td>
@@ -150635,11 +150639,12 @@ const state = {
               `<option value="${escapeHtml(name)}"></option>`).join("")}</datalist>` : ""}
             ${editable ? '<button class="ghost-btn assign-to-me" type="button" data-assign-to-me>Assign to me</button>' : ""}
             ${field("Due date", "endDate", "date")}
+            <label><span>Category</span>${renderWorkspaceCategorySelect(record.category, { required: draft, disabled: !editable })}</label>
             ${userHasCommercialAccess(state.user) ? field(`Amount (${record.currency || state.data.company.currency || "AED"})`, "valueText") : ""}
             <label><span>Notes</span><textarea name="notes" rows="3" ${editable ? "" : "readonly"}>${escapeHtml(record.notes || "")}</textarea></label>
             <details>
               <summary>More record information</summary>
-              <div class="everyday-field-pair">${field("Category", "category")}${field("Start date", "startDate", "date")}</div>
+              ${field("Start date", "startDate", "date")}
               ${renderSmartBrief(record)}
               ${renderClientMemory(record)}
               ${record.rounds?.length ? `<section><h3>Activity trail</h3>${record.rounds.map(renderRound).join("")}</section>` : ""}
@@ -150650,6 +150655,59 @@ const state = {
           </form>
         </div>
       </aside>`;
+  }
+
+  function workspaceCategories() {
+    return state.data.categories || [];
+  }
+
+  function renderWorkspaceCategorySelect(current, { required = false, disabled = false } = {}) {
+    const categories = workspaceCategories();
+    const legacy = current && !categories.includes(current);
+    return `<select name="category" ${required ? "required" : ""} ${disabled ? "disabled" : ""}>
+      <option value="" ${!current ? "selected" : ""} ${required || current ? "disabled" : ""}>Choose a category</option>
+      ${legacy ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)} (existing)</option>` : ""}
+      ${categories.map((name) => `<option value="${escapeHtml(name)}" ${name === current ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}
+    </select>`;
+  }
+
+  function manageWorkspaceCategories() {
+    if (!canAdmin() || !connectedWorkspace) return;
+    const dialog = document.createElement("dialog");
+    dialog.className = "workspace-conflict-dialog";
+    dialog.setAttribute("aria-labelledby", "category-settings-title");
+    dialog.innerHTML = `<form class="workspace-category-form">
+      <h2 id="category-settings-title">Manage categories</h2>
+      <p>Enter one category per line. Removed categories stay on existing records.</p>
+      <label for="category-settings-list">Categories</label>
+      <textarea id="category-settings-list" rows="10" required></textarea>
+      <div class="workspace-password-actions">
+        <button class="ghost-btn" type="button">Cancel</button>
+        <button class="primary-btn" type="submit">Save categories</button>
+      </div>
+    </form>`;
+    const form = dialog.querySelector("form");
+    const input = form.querySelector("textarea");
+    input.value = workspaceCategories().join("\n");
+    input.addEventListener("input", () => input.setCustomValidity(""));
+    form.querySelector('button[type="button"]').addEventListener("click", () => dialog.close());
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const names = input.value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
+      if (!names.length || names.length > 200 || names.some((name) => name.length > 100 || /[\u0000-\u001f\u007f]/.test(name))
+        || new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
+        input.setCustomValidity("Enter 1 to 200 unique categories, each at most 100 characters.");
+        input.reportValidity();
+        return;
+      }
+      state.data.categories = names;
+      persistData();
+      dialog.close();
+      render();
+    });
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   function duplicateReferenceMessage(id, value) {
@@ -151008,7 +151066,7 @@ const state = {
       id,
       companyId: state.user.companyId,
       type: preferredType,
-      category: preferredType === "Project" ? "Software" : "Digital & Telecom",
+      category: connectedWorkspace ? "" : preferredType === "Project" ? "Software" : "Digital & Telecom",
       department: preferredType === "Project" ? "Software" : "Digital & Telecom",
       reference: "",
       clientGroup: "",
@@ -158857,6 +158915,11 @@ const state = {
     if (action === "workspace-change-password" && connectedWorkspace) {
       button.closest("details").open = false;
       connectedWorkspace.openPasswordDialog();
+      return;
+    }
+    if (action === "manage-workspace-categories" && connectedWorkspace) {
+      button.closest("details").open = false;
+      manageWorkspaceCategories();
       return;
     }
     if (action === "open-quick-search") {

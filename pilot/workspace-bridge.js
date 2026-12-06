@@ -93,6 +93,7 @@
       if (key !== "commandMemory") normalized[key] = asMap(payload[key]);
     }
     normalized.audit = asList(payload.audit);
+    normalized.categories = asList(payload.categories);
     return {
       data: normalized,
       self,
@@ -156,6 +157,7 @@
     const records = asList(data.records);
     const intakeRequests = asList(data.intakeRequests);
     return structuredClone({
+      categories: asList(data.categories),
       records: commercial ? records : records.map((record) => ({ ...record, ...commercialFields })),
       intakeRequests: commercial ? intakeRequests : intakeRequests.map((entry) => ({ ...entry, valueText: "" })),
       bidDecisions: asMap(data.bidDecisions),
@@ -194,6 +196,7 @@
 
   function collectChanges(from, to) {
     const out = {};
+    if (!sameValue(from.categories, to.categories)) out.categories = to.categories;
     for (const key of rowCollections) {
       const change = rowChanges(from[key], to[key]);
       if (change) out[key] = change;

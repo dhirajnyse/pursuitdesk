@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { exportRecords, previewImport } from './csv.mjs';
 import { initializeWorkspace, readWorkspace, saveWorkspace, accessForUser, sanitizeAccess,
-  canReadWorkspaceRecord, canWriteWorkspaceRecord } from './workspace.mjs';
+  canReadWorkspaceRecord, canWriteWorkspaceRecord, configuredCategories } from './workspace.mjs';
 
 const roles = ['admin', 'editor', 'viewer'];
 const recordTypes = ['EOI', 'Tender', 'Project'];
@@ -258,6 +258,8 @@ function recordParams(db, companyId, id, record) {
 
 function insertRecord(db, companyId, input) {
   const record = normalizeRecord(input);
+  const categories = configuredCategories(db, companyId);
+  if (categories && !categories.includes(record.category)) throw new HttpError(400, 'Choose a category from the workspace list.');
   const id = randomUUID();
   db.prepare(`
     INSERT INTO records (id, company_id, type, reference, reference_key, client, title,
@@ -275,6 +277,10 @@ function updateRecord(db, companyId, id, input) {
   const previous = getRecord(db, companyId, id);
   if (previous.version !== input.version) throw new HttpError(409, 'This record changed. Refresh before saving again.');
   const record = normalizeRecord({ ...previous, ...input });
+  const categories = configuredCategories(db, companyId);
+  if (categories && record.category !== previous.category && !categories.includes(record.category)) {
+    throw new HttpError(400, 'Choose a category from the workspace list.');
+  }
   db.prepare(`
     UPDATE records SET type = $type, reference = $reference, reference_key = $key, client = $client,
       title = $title, category = $category, status = $status, start_date = $startDate, end_date = $endDate,

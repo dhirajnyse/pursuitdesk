@@ -52,15 +52,15 @@ test('full workspace keeps original data and access rules while sharing records 
   const id = 'TDR-0001';
   const tender = {
     id, companyId: first.company.id, type: 'Tender', reference: 'CED-01', title: 'Cedar cable works',
-    department: 'Infrastructure', clientGroup: 'Cedar Partner Group', latestActivity: 'Commercial review',
+    category: 'Civil', department: 'Infrastructure', clientGroup: 'Cedar Partner Group', latestActivity: 'Commercial review',
     valueText: 'AED 500,000', valueAmount: 500_000, agreementNo: 'TX-111', loaReceived: 'Pending',
     agreementReceived: 'Requested', sourceWorkbook: 'Synthetic worksheet', sourceSheet: 'Tenders',
     rounds: [{ round: 1, targetPrice: 'AED 460,000', response: 'Review pending' }],
   };
   const auditId = 'AUD-0001';
   await patch(admin, (await snapshot(admin)).revision, {
-    records: { upsert: [tender, { id: 'PRJ-draft-1', type: 'Project' }, { id: 'PRJ-draft-2', type: 'Project' },
-      { id: 'PRJ-0001', type: 'Project', reference: 'CED-01', title: 'Cedar delivery' }] },
+    records: { upsert: [tender, { id: 'PRJ-draft-1', type: 'Project', category: 'Civil' }, { id: 'PRJ-draft-2', type: 'Project', category: 'Civil' },
+      { id: 'PRJ-0001', type: 'Project', category: 'Civil', reference: 'CED-01', title: 'Cedar delivery' }] },
     intakeRequests: { upsert: [{ id: 'REQ-0001', type: 'Tender', status: 'Pending', title: 'New request', valueText: 'AED 10,000', createdBy: 'Spoofed' }] },
     bidDecisions: { set: { [id]: { decision: 'Bid', by: 'Spoofed', at: '2000-01-01T00:00:00.000Z' } } },
     submissionReady: { set: { [id]: {} } },
@@ -127,7 +127,7 @@ test('full workspace keeps original data and access rules while sharing records 
   const outside = await snapshot(otherAdmin);
   assert.deepEqual(outside.data.records, []);
   await patch(otherAdmin, outside.revision, { records: { upsert: [{ ...tender }] } }, 403);
-  await patch(otherAdmin, outside.revision, { records: { upsert: [{ id, type: 'Tender', reference: 'CED-01', title: 'Maple works' }] } });
+  await patch(otherAdmin, outside.revision, { records: { upsert: [{ id, type: 'Tender', category: 'Civil', reference: 'CED-01', title: 'Maple works' }] } });
   assert.equal((await snapshot(otherAdmin)).data.records[0].title, 'Maple works');
   full = await snapshot(admin);
   assert.equal(full.data.records.find((record) => record.id === id).title, 'Shared cable record');
@@ -147,4 +147,16 @@ test('full workspace keeps original data and access rules while sharing records 
   assert.deepEqual(full.data.submissionReady, {});
   assert.deepEqual(full.data.governanceReviews, {});
   assert.equal((await snapshot(otherAdmin)).data.records[0].id, id);
+  await patch(operations.cookie, full.revision, { categories: ['Operations'] }, 403);
+  await patch(admin, full.revision, { categories: ['Operations', ' operations '] }, 400);
+  full = await snapshot(admin);
+  await patch(admin, full.revision, { categories: ['Operations'] });
+  full = await snapshot(admin);
+  assert.deepEqual(full.data.categories, ['Operations']);
+  assert.equal(full.data.records.find((record) => record.id === 'PRJ-0001').category, 'Civil');
+  assert.ok((await snapshot(otherAdmin)).data.categories.includes('Civil'));
+  await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', type: 'Tender', category: 'Civil' }] } }, 400);
+  await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', type: 'Tender' }] } }, 400);
+  await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', type: 'Tender', category: 'Operations' }] } });
+  assert.equal((await snapshot(admin)).data.records.find((record) => record.id === 'T-new').category, 'Operations');
 });

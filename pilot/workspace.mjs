@@ -18,6 +18,7 @@ const crossRecordKeys = new Set([
 const prohibitedKeys = new Set(['__proto__', 'prototype', 'constructor']);
 const roles = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
 const recordTypes = ['EOI', 'Tender', 'Project'];
+const defaultCategories = ['Civil', 'Digital & Telecom', 'E&I', 'Operations', 'Software'];
 const coreFields = {
   type: 10, reference: 100, client: 160, title: 240, category: 100, status: 160,
   startDate: 30, endDate: 30, owner: 160, notes: 4000, sourceSheet: 160,
@@ -116,8 +117,28 @@ function workspaceState(db, companyId) {
       intakeRequests: stored.intakeRequests ?? {}, bidDecisions: stored.bidDecisions ?? {},
       submissionReady: stored.submissionReady ?? {}, governanceReviews: stored.governanceReviews ?? {},
       commandMemory: stored.commandMemory ?? {},
+      categories: stored.categories ?? null,
     },
   };
+}
+
+function categoryOptions(db, companyId, configured) {
+  if (configured) return configured;
+  const existing = db.prepare("SELECT DISTINCT category FROM records WHERE company_id = ? AND TRIM(category) <> ''").all(companyId);
+  return [...new Set([...defaultCategories, ...existing.map(({ category }) => category)])].sort((a, b) => a.localeCompare(b));
+}
+
+export function configuredCategories(db, companyId) {
+  return workspaceState(db, companyId).stores.categories;
+}
+
+function cleanCategories(values) {
+  const categories = list(values, 200).map((value) => text(value, 100, 'Category').trim());
+  if (!categories.length || categories.some((value) => !value)
+    || new Set(categories.map((value) => value.toLowerCase())).size !== categories.length) {
+    fail(400, 'Enter at least one category and remove blank or repeated names.');
+  }
+  return categories;
 }
 
 function workspaceActor(db, principal) {
@@ -221,6 +242,7 @@ export function readWorkspace(db, principal) {
     data: {
       company: { ...company, currency: 'AED', billingCurrency: 'USD', billingCycle: 'monthly', pricePerUser: 5 },
       accessModelVersion: 55, users: users.map(publicUser), records, audit: readAudit(db, actor), intakeRequests,
+      categories: categoryOptions(db, actor.company_id, stores.categories),
       bidDecisions: projected('bidDecisions'), submissionReady: projected('submissionReady'),
       governanceReviews: projected('governanceReviews'), commandMemory: actor.commercial ? stores.commandMemory : {},
     },
@@ -299,7 +321,7 @@ function allowedRecord(actor, old, input) {
   return { ...next, id: input.id, companyId: actor.company_id };
 }
 
-function updateRecords(db, actor, original, result, change, stores) {
+function updateRecords(db, actor, original, result, change, stores, categories) {
   object(change, ['upsert', 'remove']);
   const remove = list(change.remove ?? [], 10_000).map(idValue);
   const upsert = list(change.upsert ?? [], 10_000);
@@ -309,7 +331,12 @@ function updateRecords(db, actor, original, result, change, stores) {
     const id = idValue(row.id);
     if (touched.has(id)) fail(400, 'A record change repeats the same ID.');
     touched.add(id);
-    result.set(id, allowedRecord(actor, original.get(id), row));
+    const previous = original.get(id);
+    const next = allowedRecord(actor, previous, row);
+    if ((!previous || next.category !== previous.category) && !categories.includes(next.category)) {
+      fail(400, 'Choose a category from the workspace list.');
+    }
+    result.set(id, next);
   }
   for (const id of remove) {
     if (touched.has(id)) fail(400, 'A record change repeats the same ID.');
@@ -483,12 +510,18 @@ export function saveWorkspace(db, principal, input) {
   if (!Number.isSafeInteger(input.revision) || input.revision < 0) fail(400, 'A workspace revision is required.');
   const current = workspaceState(db, actor.company_id);
   if (current.revision !== input.revision) fail(409, 'The workspace changed. Refresh before saving again.');
-  const changes = object(input.changes, ['records', 'intakeRequests', ...Object.keys(linkedStores), 'commandMemory', 'audit']);
+  const changes = object(input.changes, ['records', 'intakeRequests', ...Object.keys(linkedStores), 'commandMemory', 'audit', 'categories']);
   if (!Object.keys(changes).length) return { revision: current.revision };
   const stores = current.stores;
+  if (Object.hasOwn(changes, 'categories')) {
+    if (!actor.admin) fail(403, 'Only an administrator can manage categories.');
+    stores.categories = cleanCategories(changes.categories);
+  }
   const original = new Map(readRecords(db, actor.company_id).map((record) => [record.id, record]));
   const records = new Map(original);
-  if (Object.hasOwn(changes, 'records')) updateRecords(db, actor, original, records, changes.records, stores);
+  if (Object.hasOwn(changes, 'records')) {
+    updateRecords(db, actor, original, records, changes.records, stores, categoryOptions(db, actor.company_id, stores.categories));
+  }
   if (Object.hasOwn(changes, 'intakeRequests')) updateIntake(actor, stores, records, changes.intakeRequests);
   for (const key of Object.keys(linkedStores)) {
     if (Object.hasOwn(changes, key)) updateLinkedStore(actor, key, records, stores[key], changes[key]);
