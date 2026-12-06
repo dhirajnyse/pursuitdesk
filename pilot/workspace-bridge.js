@@ -263,6 +263,7 @@
     const actions = [["Reload latest", reload], ["Download unsaved changes", downloadChanges]];
     if (error.status === 409) {
       show("conflict", "Another session saved changes first. Your edits are still on this page and have not been saved. Download them before reloading.", actions);
+      describeRecordConflicts(error, actions);
       return;
     }
     if (error.status === 401 || error.status === 403) {
@@ -273,6 +274,43 @@
       actions.unshift(["Retry save", retrySave]);
     }
     show("error", `Changes were not saved. ${error.message}`, actions);
+  }
+
+  async function describeRecordConflicts(error, actions) {
+    try {
+      const snapshot = await request("/api/workspace");
+      if (failure !== error) return;
+      const remote = new Map(asList(snapshot.data?.records).map((record) => [record.id, record]));
+      const base = new Map(acknowledged.records.map((record) => [record.id, record]));
+      const changes = collectChanges(acknowledged, latest).records;
+      const label = (record) => record.title || record.reference || "Untitled record";
+      const overlap = [];
+      for (const record of changes?.upsert || []) {
+        const before = base.get(record.id);
+        const current = remote.get(record.id);
+        if (before && !current) overlap.push(`${label(record)} was removed or is no longer visible`);
+        else if (current && !sameValue(before, current)) {
+          const fields = Object.keys(record).filter((field) => field !== "id" && field !== "companyId"
+            && !sameValue(before?.[field], record[field])
+            && !sameValue(before?.[field], current[field])
+            && !sameValue(record[field], current[field]));
+          if (fields.length) overlap.push(`${label(record)}: ${fields.map((field) =>
+            field === "endDate" ? "due date" : field === "valueText" || field === "valueAmount" ? "amount" : field
+          ).filter((field, index, labels) => labels.indexOf(field) === index).join(", ")}`);
+        }
+      }
+      for (const id of changes?.remove || []) {
+        const before = base.get(id);
+        const current = remote.get(id);
+        if (before && current && !sameValue(before, current)) overlap.push(`${label(before)} was edited before your deletion`);
+      }
+      const detail = overlap.length
+        ? ` Overlap: ${overlap.slice(0, 3).join("; ")}${overlap.length > 3 ? ", and more" : ""}.`
+        : changes ? " No overlapping record fields were found." : "";
+      show("conflict", `Another session saved first. Your edits are still on this page.${detail} Download them before reloading.`, actions);
+    } catch {
+      // The original recovery actions remain usable if the latest snapshot is unavailable.
+    }
   }
 
   function retrySave() {
