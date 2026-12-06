@@ -138,3 +138,5 @@ body { padding-bottom: 58px; }
 .everyday-import .import-textarea { width: 100%; min-height: 120px; }
 .everyday-import .import-preview-wrap { overflow-x: auto; }
 .everyday-import .import-actions, .everyday-import .import-toolbar-actions { flex-wrap: wrap; }
+.everyday-workspace .tracker-table .col-category { width: 130px; }
+.everyday-workspace .tracker-category { overflow-wrap: anywhere; }

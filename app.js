@@ -26,6 +26,15 @@
     "Cancelled",
     "Regret",
   ];
+  const TRACKER_SORT_OPTIONS = [
+    ["recent", "Recently updated"],
+    ["due-asc", "Due date · earliest first"],
+    ["due-desc", "Due date · latest first"],
+    ["title", "Title · A to Z"],
+    ["category", "Category · A to Z"],
+    ["client", "Client · A to Z"],
+    ["reference", "Reference · ascending"],
+  ];
   const LANE_OPTIONS = [
     "All lanes",
     "Needs decision",
@@ -14128,9 +14137,9 @@ const state = {
   function rememberTrackerView() {
     const key = trackerViewStorageKey();
     if (!key) return;
-    const { type, status } = state.filters;
+    const { type, status, category } = state.filters;
     try {
-      localStorage.setItem(key, JSON.stringify({ type, status, mode: state.trackerMode, density: state.tableDensity }));
+      localStorage.setItem(key, JSON.stringify({ type, status, category, sort: state.trackerSort, mode: state.trackerMode, density: state.tableDensity }));
     } catch {}
   }
 
@@ -14148,9 +14157,10 @@ const state = {
     Object.assign(state.filters, {
       type: types.includes(saved.type) ? saved.type : "All",
       status: validStatus ? saved.status : "All",
-      search: "", category: "All", lane: "All lanes",
+      search: "", category: sectionRecords().some((record) => record.category === saved.category) ? saved.category : "All", lane: "All lanes",
     });
     state.trackerMode = ["Board", "Timeline"].includes(saved.mode) ? saved.mode : "Sheet";
+    state.trackerSort = TRACKER_SORT_OPTIONS.some(([key]) => key === saved.sort) ? saved.sort : "recent";
     state.tableDensity = saved.density === "Compact" ? "Compact" : "Comfortable";
   }
 
@@ -15580,7 +15590,21 @@ const state = {
           .includes(search),
       );
     }
-    return records;
+    return connectedWorkspace && isOperationalTrackerSection() ? sortTrackerRecords(records) : records;
+  }
+
+  function sortTrackerRecords(records) {
+    const sort = state.trackerSort || "recent";
+    if (sort === "recent") return records;
+    const dateSort = sort === "due-asc" || sort === "due-desc";
+    const field = dateSort ? "endDate" : sort;
+    const direction = sort === "due-desc" ? -1 : 1;
+    return [...records].sort((left, right) => {
+      const a = String(left[field] || "").trim();
+      const b = String(right[field] || "").trim();
+      if (!a || !b) return Number(!a) - Number(!b);
+      return direction * a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+    });
   }
 
   function recordMatchesLane(record, lane) {
@@ -148967,7 +148991,9 @@ const state = {
     const everyday = Boolean(connectedWorkspace);
     const advanced = !everyday || state.showTrackerTools;
     const counterRecords = sectionRecords();
-    const categories = uniqueOptions("category");
+    const categories = everyday
+      ? [...new Set(counterRecords.map((record) => record.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+      : uniqueOptions("category");
     const statuses = Array.from(new Set([...STATUS_OPTIONS, ...uniqueOptions("status")]));
     const typeOptions = isProjectSection() ? ["All", "Project"] : ["All", "EOI", "Tender"];
     const isBoardMode = state.trackerMode === "Board";
@@ -149001,9 +149027,14 @@ const state = {
             <div class="toolbar-filters">
               <input class="filter-input" type="search" aria-label="Search records" placeholder="Search records" value="${escapeHtml(state.filters.search)}" data-filter="search">
               ${renderSelect("status", ["All", ...statuses], state.filters.status, "filter-select")}
+              ${everyday ? `
+                ${renderSelect("category", ["All", ...categories], state.filters.category, "filter-select")}
+                <select class="filter-select" data-tracker-sort aria-label="Sort records">
+                  ${TRACKER_SORT_OPTIONS.map(([key, label]) => `<option value="${key}" ${key === (state.trackerSort || "recent") ? "selected" : ""}>${label}</option>`).join("")}
+                </select>` : ""}
               ${advanced ? `
               ${everyday && isTenderSection() ? "" : renderSelect("type", typeOptions, typeOptions.includes(state.filters.type) ? state.filters.type : "All", "filter-select")}
-              ${renderSelect("category", ["All", ...categories], state.filters.category, "filter-select")}
+              ${everyday ? "" : renderSelect("category", ["All", ...categories], state.filters.category, "filter-select")}
               ${renderSelect("lane", LANE_OPTIONS, state.filters.lane || "All lanes", "filter-select lane-select")}
               ` : ""}
               ${everyday ? `<button class="ghost-btn" type="button" data-action="toggle-tracker-tools" aria-expanded="${Boolean(advanced)}">${advanced ? "Fewer options" : "More options"}</button>` : ""}
@@ -149478,6 +149509,7 @@ const state = {
             <th class="col-ref">Reference</th>
             <th class="col-client">Client</th>
             <th class="col-title">Title</th>
+            ${connectedWorkspace ? '<th class="col-category" scope="col">Category</th>' : ""}
             <th class="col-status">Status</th>
             <th class="col-date">Due / Last</th>
             <th class="col-actions">Actions</th>
@@ -149510,7 +149542,7 @@ const state = {
 
   function renderRowChips(record) {
     const signal = rowOperatingSignal(record);
-    const scope = [record.type, record.category].filter(Boolean).join(" / ") || "No scope";
+    const scope = [record.type, connectedWorkspace ? "" : record.category].filter(Boolean).join(" / ") || "No scope";
     const owner = String(record.owner || "").trim();
     const chips = [
       { label: scope, tone: "neutral", className: "scope-chip-inline" },
@@ -149546,6 +149578,7 @@ const state = {
             ${renderRowChips(record)}
           </div>
         </td>
+        ${connectedWorkspace ? `<td class="tracker-category">${editableCell(record, "category")}</td>` : ""}
         <td>${renderRecordSelect(record, "status", STATUS_OPTIONS, editable, true)}</td>
         <td>${renderDateCell(record.endDate)}</td>
         <td>
@@ -149567,6 +149600,7 @@ const state = {
           <span class="status-badge ${statusClass(record.status)}">${escapeHtml(record.status)}</span>
         </span>
         <span class="record-title">${escapeHtml(record.title || "Untitled record")}</span>
+        ${connectedWorkspace ? `<span class="record-meta">Category: ${escapeHtml(record.category || "Uncategorized")}</span>` : ""}
         <span class="record-meta">${escapeHtml(record.client || "No client")} / ${escapeHtml(record.type)} / ${escapeHtml(record.owner || "No owner")}</span>
         ${renderRowChips(record)}
       </button>
@@ -158852,7 +158886,7 @@ const state = {
     if (action === "toggle-tracker-tools" && connectedWorkspace) {
       state.showTrackerTools = !state.showTrackerTools;
       if (!state.showTrackerTools) Object.assign(state.filters, {
-        type: isTenderSection() ? state.filters.type : "All", category: "All", lane: "All lanes",
+        type: isTenderSection() ? state.filters.type : "All", lane: "All lanes",
       });
       render();
       app.querySelector('[data-action="toggle-tracker-tools"]')?.focus();
@@ -159046,6 +159080,17 @@ const state = {
 
   document.addEventListener("change", (event) => {
     const filter = event.target.dataset.filter;
+    if (connectedWorkspace && event.target.matches("[data-tracker-sort]")) {
+      if (recordFormHasEdits() && !window.confirm("Discard your unsaved record edits?")) {
+        event.target.value = state.trackerSort || "recent";
+        return;
+      }
+      state.trackerSort = event.target.value;
+      rememberTrackerView();
+      render();
+      app.querySelector("[data-tracker-sort]")?.focus();
+      return;
+    }
     if (event.target.matches("[data-import-file]")) {
       readImportFile(event.target.files?.[0]);
       return;
@@ -159056,7 +159101,7 @@ const state = {
         return;
       }
       state.filters[filter] = event.target.value;
-      if (filter === "status" || filter === "type") rememberTrackerView();
+      if (["status", "type", "category"].includes(filter)) rememberTrackerView();
       state.selectedId = null;
       render();
       return;
