@@ -150349,7 +150349,7 @@ const state = {
   function renderEverydayRecord(record) {
     const editable = canEdit();
     const field = (label, name, type = "text") => `
-      <label><span>${label}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"}></label>`;
+      <label><span>${escapeHtml(label)}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"}></label>`;
     const options = [...new Set([record.status, ...STATUS_OPTIONS])].filter(Boolean);
     return `
       <aside class="detail-panel everyday-record" aria-label="Record details">
@@ -150367,6 +150367,7 @@ const state = {
               ${field("Owner", "owner")}
             </div>
             ${field("Due date", "endDate", "date")}
+            ${userHasCommercialAccess(state.user) ? field(`Amount (${record.currency || state.data.company.currency || "AED"})`, "valueText") : ""}
             <label><span>Notes</span><textarea name="notes" rows="3" ${editable ? "" : "readonly"}>${escapeHtml(record.notes || "")}</textarea></label>
             <details>
               <summary>More record information</summary>
@@ -151271,7 +151272,9 @@ const state = {
       const form = event.target;
       const record = companyRecords().find((item) => item.id === form.dataset.id);
       if (!record) return;
-      for (const [key, value] of recordFormChanges(form, record)) updateRecord(record.id, key, value);
+      for (const [key, value] of recordFormChanges(form, record)) {
+        if (key !== "valueText" || userHasCommercialAccess(state.user)) updateRecord(record.id, key, value);
+      }
       render();
       app.querySelector('#everydayRecordForm button[type="submit"]')?.focus();
       return;
