@@ -14775,6 +14775,7 @@ const state = {
       state.intakeEditId = null;
       state.intakeFormBaseline = undefined;
     }
+    state.newRecordDraft = null;
     state.view = cleanView;
     rememberRoomView(state.view);
     state.roomsOpen = false;
@@ -148965,7 +148966,7 @@ const state = {
           ${advanced ? renderActionQueue(records) : ""}
         </section>
 
-        ${state.detailCollapsed ? "" : renderDetail(selected)}
+        ${state.detailCollapsed ? "" : renderDetail(state.newRecordDraft || selected)}
       </section>
     `;
   }
@@ -150373,14 +150374,15 @@ const state = {
 
   function renderEverydayRecord(record) {
     const editable = canEdit();
+    const draft = record === state.newRecordDraft;
     const field = (label, name, type = "text") => `
-      <label><span>${escapeHtml(label)}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"}></label>`;
+      <label><span>${escapeHtml(label)}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"} ${draft && name === "title" ? "required" : ""}></label>`;
     const options = [...new Set([record.status, ...STATUS_OPTIONS])].filter(Boolean);
     return `
       <aside class="detail-panel everyday-record" aria-label="Record details">
         <div class="detail-head">
-          <h2>${escapeHtml(record.title || "New record")}</h2>
-          <button class="ghost-btn" type="button" data-action="toggle-detail">Close details</button>
+          <h2>${escapeHtml(draft ? `New ${record.type === "EOI" ? "EOI" : record.type.toLowerCase()}` : record.title || "Untitled record")}</h2>
+          <button class="ghost-btn" type="button" data-action="toggle-detail">${draft ? "Cancel" : "Close details"}</button>
         </div>
         <div class="detail-body">
           <form id="everydayRecordForm" data-id="${escapeHtml(record.id)}">
@@ -150402,8 +150404,8 @@ const state = {
               ${record.rounds?.length ? `<section><h3>Activity trail</h3>${record.rounds.map(renderRound).join("")}</section>` : ""}
               ${record.sourceSheet ? `<p>Source: ${escapeHtml(record.sourceSheet)}</p>` : ""}
             </details>
-            ${editable ? '<button class="secondary-btn" type="submit">Save details</button>' : ""}
-            ${editable && record.type === "EOI" ? '<button class="ghost-btn" type="submit" value="promote-eoi">Convert to tender</button>' : ""}
+            ${editable ? `<button class="secondary-btn" type="submit">${draft ? "Save record" : "Save details"}</button>` : ""}
+            ${editable && !draft && record.type === "EOI" ? '<button class="ghost-btn" type="submit" value="promote-eoi">Convert to tender</button>' : ""}
           </form>
         </div>
       </aside>`;
@@ -150413,7 +150415,7 @@ const state = {
     if (!connectedWorkspace || !canEdit()) return false;
     const form = app.querySelector("#everydayRecordForm");
     if (!form) return false;
-    const record = companyRecords().find((item) => item.id === form.dataset.id);
+    const record = state.newRecordDraft || companyRecords().find((item) => item.id === form.dataset.id);
     if (!record) return false;
     return recordFormChanges(form, record).length > 0;
   }
@@ -150752,7 +150754,7 @@ const state = {
             ? "Tender"
             : "Tender";
     const prefix = preferredType === "Project" ? "PRJ" : preferredType === "EOI" ? "EOI" : "TDR";
-    const id = `${prefix}-NEW-${Date.now().toString().slice(-7)}`;
+    const id = connectedWorkspace ? crypto.randomUUID() : `${prefix}-NEW-${Date.now().toString().slice(-7)}`;
     const record = {
       id,
       companyId: state.user.companyId,
@@ -150779,6 +150781,11 @@ const state = {
       sourceSheet: "Manual entry",
       rounds: [],
     };
+    if (connectedWorkspace) {
+      state.newRecordDraft = record;
+      render();
+      return;
+    }
     state.data.records.unshift(record);
     state.selectedId = id;
     writeAudit("Record created", id, `${preferredType} row created manually.`, id, "green");
@@ -151289,6 +151296,7 @@ const state = {
     const item = recordFormHasEdits() ? "record" : intakeFormHasEdits() ? "request" : "";
     if (!item) return;
     if (window.confirm(`Discard your unsaved ${item} edits?`)) {
+      if (item === "record") state.newRecordDraft = null;
       if (item === "request") {
         state.intakeEditorOpen = false;
         state.intakeEditId = null;
@@ -151311,6 +151319,29 @@ const state = {
       event.preventDefault();
       if (!canEdit()) return;
       const form = event.target;
+      const draft = state.newRecordDraft;
+      if (draft?.id === form.dataset.id) {
+        const changes = new Map(recordFormChanges(form, draft));
+        const title = String(new FormData(form).get("title") || "").trim();
+        if (!title) {
+          const input = form.elements.namedItem("title");
+          input.value = "";
+          input.reportValidity();
+          return;
+        }
+        for (const [key, value] of changes) {
+          if (key !== "valueText" || userHasCommercialAccess(state.user)) draft[key] = value;
+        }
+        draft.title = title;
+        draft.valueAmount = parseAmount(draft.valueText);
+        state.data.records.unshift(draft);
+        state.newRecordDraft = null;
+        state.selectedId = draft.id;
+        writeAudit("Record created", draft.reference || title, `${draft.type} row created manually.`, draft.id, "green");
+        persistData();
+        render();
+        return;
+      }
       const record = companyRecords().find((item) => item.id === form.dataset.id);
       if (!record) return;
       for (const [key, value] of recordFormChanges(form, record)) {
@@ -151387,6 +151418,7 @@ const state = {
     }
     if (!button && row && !event.target.closest("button, select, input, textarea, [contenteditable]")) {
       if (connectedWorkspace && recordFormHasEdits() && !window.confirm("Discard your unsaved record edits?")) return;
+      state.newRecordDraft = null;
       state.selectedId = row.dataset.id;
       if (connectedWorkspace) state.detailCollapsed = false;
       render();
@@ -158663,6 +158695,7 @@ const state = {
       return;
     }
     if (action === "toggle-detail") {
+      state.newRecordDraft = null;
       state.detailCollapsed = !state.detailCollapsed;
       render();
       return;
@@ -158685,6 +158718,7 @@ const state = {
       const type = button.dataset.type;
       if (!["All", "Tender", "EOI"].includes(type)) return;
       state.filters.type = type;
+      state.newRecordDraft = null;
       state.selectedId = null;
       state.detailCollapsed = true;
       render();
@@ -158706,6 +158740,7 @@ const state = {
       window.alert("Membership request prepared for this demo. Production checkout can connect invoices and payment later.");
     }
     if (action === "select") {
+      state.newRecordDraft = null;
       state.selectedId = button.dataset.id;
       if (connectedWorkspace) state.detailCollapsed = false;
       if (isInsightSection()) {
