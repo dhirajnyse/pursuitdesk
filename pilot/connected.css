@@ -128,3 +128,9 @@ body { padding-bottom: 58px; }
 .workspace-conflict-list dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
 .workspace-conflict-list dt { font-weight: 700; }
 .workspace-conflict-list dd { margin: 4px 0 0; padding: 9px; background: #f3f8f5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.everyday-workspace .everyday-tools-menu { width: min(440px, calc(100vw - 28px)); max-height: calc(100dvh - 104px); overflow-y: auto; }
+.everyday-tools-group { padding-block: 8px; border-top: 1px solid #e1ebe6; }
+.everyday-tools-group h3 { margin: 0 0 6px; font-size: 0.85rem; }
+.everyday-tools-group > div { display: flex; gap: 5px; flex-wrap: wrap; }
+.everyday-tools-group button[aria-current="page"] { border-color: #247863; background: #edf8f3; }
+.everyday-tools-settings summary { cursor: pointer; padding-block: 6px; }

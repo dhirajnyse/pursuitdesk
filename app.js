@@ -15868,7 +15868,9 @@ const state = {
 
   function renderRoomsTopUtility() {
     const visibleSections = ACCESS_SECTIONS.filter((section) => isRenderableNavSection(section) && !ADMIN_ONLY_SECTION_KEYS.includes(section.key) && hasSectionAccess(section.key));
-    const roomSections = visibleSections.filter((section) => !PRIMARY_NAV_KEYS.includes(section.key));
+    const roomSections = visibleSections.filter((section) => connectedWorkspace
+      ? !["Command", "Tenders", "Projects", "Intake", "Reports"].includes(section.view)
+      : !PRIMARY_NAV_KEYS.includes(section.key));
     const roomsActive = roomSections.some((section) => section.view === state.view);
     if (!roomSections.length) return "";
     return `
@@ -15879,11 +15881,12 @@ const state = {
         ${
           state.roomsOpen
             ? `
-              <div class="rooms-menu" role="menu" aria-label="${BRAND_NAME} specialist rooms">
+              <div class="rooms-menu ${connectedWorkspace ? "everyday-tools-menu" : ""}" ${connectedWorkspace ? 'role="region"' : 'role="menu"'} aria-label="${BRAND_NAME} specialist rooms">
                 <div class="rooms-menu-head">
-                  <span>Specialist rooms</span>
+                  <span>${connectedWorkspace ? "More tools" : "Specialist rooms"}</span>
                   <button class="mini-btn" type="button" data-action="close-rooms">Close</button>
                 </div>
+                ${connectedWorkspace ? renderCompactToolGroups(roomSections) : `
                 ${renderRoomMemoryStrip()}
                 ${renderNavigationPreferenceControls(roomSections)}
                 ${renderSimpleRoomsNavigator()}
@@ -15903,13 +15906,31 @@ const state = {
                       `;
                     })
                     .join("")}
-                </div>
+                </div>`}
               </div>
             `
             : ""
         }
       </div>
     `;
+  }
+
+  function renderCompactToolGroups(sections) {
+    const byView = new Map(sections.map((section) => [section.view, section]));
+    return SIDE_RAIL_GROUPS.map(({ label, views }) => {
+      const tools = views.map((view) => byView.get(view)).filter(Boolean);
+      if (!tools.length) return "";
+      return `<section class="everyday-tools-group">
+        <h3>${escapeHtml(label)}</h3>
+        <div>${tools.map((section) => `
+          <button class="ghost-btn" type="button" data-view="${escapeHtml(section.view)}"
+            ${state.view === section.view ? 'aria-current="page"' : ""}>${escapeHtml(navSectionLabel(section))}</button>`
+        ).join("")}</div>
+      </section>`;
+    }).join("") + (canAdmin() ? `
+      <details class="everyday-tools-settings"><summary>Navigation settings</summary>
+        ${renderNavigationPreferenceControls(sections)}
+      </details>` : "");
   }
 
   function renderRoomMemoryStrip() {
@@ -104712,6 +104733,7 @@ const state = {
       const connectedGates = [
         ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
         ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
+        ["Daily workflow", "Verified locally", "New records stay as drafts until saved. EOIs convert in place. My work, owner suggestions, saved tracker views, and reports help users find work.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
         ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
@@ -104734,9 +104756,9 @@ const state = {
           <section class="everyday-deadlines">
             <h2>Next improvements</h2>
             <ol>
-              <li><strong>Before inviting the team:</strong> set up shared access and test recovery on the host.</li>
-              <li><strong>During the pilot:</strong> fix the biggest workflow problem the first colleague encounters.</li>
-              <li><strong>After the pilot:</strong> improve deadline reminders and saved views if the team needs them. Schedule automated billing before a paid self-service launch.</li>
+              <li><strong>Now:</strong> test the full workflow locally as an Editor and fix issues that prevent people from finishing it.</li>
+              <li><strong>Before a shared release:</strong> set up private access and verify recovery on the host.</li>
+              <li><strong>After the pilot:</strong> improve deadline reminders if the team still misses follow-ups. Schedule billing before a paid self-service launch.</li>
             </ol>
           </section>
         </section>`;
