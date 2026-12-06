@@ -104849,7 +104849,7 @@ const state = {
         ["Deadline follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders groups overdue and undated records. Both open the tracker record directly when access allows.", "green"],
         ["Evidence review", "Verified locally", "The Documents checklist shows missing evidence beside each record and links back to the tracker.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
-        ["Review and activity", "Verified locally", "Governance separates records waiting for review from recent workspace activity.", "green"],
+        ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
       ];
       const releaseSteps = [
@@ -120541,10 +120541,40 @@ const state = {
     };
   }
 
+  function renderClientDirectory(model) {
+    const query = normalize(state.clientDirectoryQuery || "");
+    const accounts = model.accounts.filter((account) => !query || normalize(account.label).includes(query)
+      || account.unitRows.some(({ label }) => normalize(label).includes(query)));
+    const limit = state.clientDirectoryLimit || 20;
+    return `
+      <section class="everyday-intake everyday-reports">
+        <div class="everyday-intro"><div><h2>Client list</h2><p>${accounts.length} of ${model.accounts.length} clients</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-client-details">Portfolio details</button>
+        </div>
+        <input type="search" class="filter-input" data-client-directory-search aria-label="Search clients" placeholder="Search by client name" value="${escapeHtml(state.clientDirectoryQuery || "")}">
+        ${accounts.length ? accounts.slice(0, limit).map((account) => {
+          const open = account.records.filter((record) => !isClosedRecord(record));
+          return `<details class="everyday-deadlines client-directory-account">
+            <summary><strong>${escapeHtml(account.label)}</strong> <span>${open.length} open · ${account.overdueCount} overdue</span></summary>
+            ${open.length ? `<ul>${open.map((record) => {
+              const title = escapeHtml(record.title || record.reference || "Untitled record");
+              const meta = `<span>${escapeHtml(record.type)} · ${escapeHtml(record.endDate ? formatDate(record.endDate) : "No due date")}</span>`;
+              return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+                ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}"><strong>${title}</strong>${meta}</button></li>`
+                : `<li class="report-readonly-row"><strong>${title}</strong>${meta}</li>`;
+            }).join("")}</ul>` : "<p>No open work for this client.</p>"}
+          </details>`;
+        }).join("") : '<div class="empty-state">No clients match this search.</div>'}
+        ${accounts.length > limit ? '<button class="ghost-btn" type="button" data-action="more-client-accounts">Show more clients</button>' : ""}
+      </section>`;
+  }
+
   function renderClientPortfolioPage() {
     const model = buildClientPortfolioModel();
+    if (connectedWorkspace && !state.showDetailedClients) return renderClientDirectory(model);
     return `
       <section class="client-portfolio">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-client-details">Back to client list</button>' : ""}
         <div class="client-kpis">
           ${renderInsightKpi("Client accounts", `${model.accounts.length}`, `${model.activeAccounts} active relationships`)}
           ${renderInsightKpi("Open work", `${model.openRecords}`, `${model.totalRecords} total records`)}
@@ -159376,6 +159406,12 @@ const state = {
       if (action === "governance-summary-mode") app.querySelector('[data-action="governance-summary-mode"][aria-pressed="true"]')?.focus();
       return;
     }
+    if (connectedWorkspace && ["toggle-client-details", "more-client-accounts"].includes(action)) {
+      if (action === "toggle-client-details") state.showDetailedClients = !state.showDetailedClients;
+      else state.clientDirectoryLimit = (state.clientDirectoryLimit || 20) + 20;
+      render();
+      return;
+    }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
       if (action === "toggle-detailed-reminders") state.showDetailedReminders = !state.showDetailedReminders;
       if (action === "filter-reminders") {
@@ -159428,6 +159464,16 @@ const state = {
   });
 
   document.addEventListener("input", (event) => {
+    if (connectedWorkspace && event.target.matches("[data-client-directory-search]")) {
+      const caret = event.target.selectionStart;
+      state.clientDirectoryQuery = event.target.value;
+      state.clientDirectoryLimit = 20;
+      render();
+      const search = app.querySelector("[data-client-directory-search]");
+      search?.focus();
+      if (caret != null) search?.setSelectionRange(caret, caret);
+      return;
+    }
     if (connectedWorkspace && event.target.matches('#everydayRecordForm [name="reference"]')) {
       const form = event.target.form;
       const warning = form.querySelector(".reference-warning");

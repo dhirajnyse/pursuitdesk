@@ -176,3 +176,5 @@ body { padding-bottom: 58px; }
 .build-verified-checks dd { margin: 2px 0 0; color: #4b625c; }
 .governance-activity-row { display: grid; gap: 4px; padding: 10px 4px; overflow-wrap: anywhere; }
 .governance-activity-row > span { color: #4b625c; font-size: .9rem; }
+.client-directory-account summary { cursor: pointer; }
+.client-directory-account summary span { color: #4b625c; margin-inline-start: 6px; }
