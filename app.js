@@ -158746,6 +158746,10 @@ const state = {
       return;
     }
     if (filter === "search") {
+      if (recordFormHasEdits() && !window.confirm("Discard your unsaved record edits?")) {
+        event.target.value = state.filters.search;
+        return;
+      }
       const cursor = event.target.selectionStart;
       state.filters.search = event.target.value;
       renderShell();
@@ -158812,6 +158816,10 @@ const state = {
       return;
     }
     if (filter && filter !== "search") {
+      if (recordFormHasEdits() && !window.confirm("Discard your unsaved record edits?")) {
+        event.target.value = state.filters[filter];
+        return;
+      }
       state.filters[filter] = event.target.value;
       state.selectedId = null;
       render();
