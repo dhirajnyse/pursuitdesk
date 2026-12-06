@@ -150406,6 +150406,7 @@ const state = {
                 `<option value="${escapeHtml(status)}" ${status === record.status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
               ${field("Owner", "owner")}
             </div>
+            ${editable ? '<button class="ghost-btn assign-to-me" type="button" data-assign-to-me>Assign to me</button>' : ""}
             ${field("Due date", "endDate", "date")}
             ${userHasCommercialAccess(state.user) ? field(`Amount (${record.currency || state.data.company.currency || "AED"})`, "valueText") : ""}
             <label><span>Notes</span><textarea name="notes" rows="3" ${editable ? "" : "readonly"}>${escapeHtml(record.notes || "")}</textarea></label>
@@ -151427,6 +151428,14 @@ const state = {
   });
 
   document.addEventListener("click", (event) => {
+    if (connectedWorkspace && event.target.closest("[data-assign-to-me]")) {
+      const owner = app.querySelector('#everydayRecordForm [name="owner"]');
+      if (canEdit() && owner) {
+        owner.value = state.user.name;
+        owner.focus();
+      }
+      return;
+    }
     const button = event.target.closest(
       "[data-action], [data-view], [data-report-summary], [data-quick-status], [data-work-scope], [data-owner-filter], [data-insight-lens], [data-membership-plan], [data-billing-term], [data-density], [data-tracker-mode]",
     );
