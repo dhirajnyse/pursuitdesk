@@ -20094,6 +20094,7 @@ const state = {
   }
 
   function renderReviewCalendarPage() {
+    if (connectedWorkspace && !state.showDetailedCalendar) return renderCalendarAgenda();
     const model = buildReviewCalendarModel();
     const renderEvent = (event) => `
       <article class="action-card tone-${escapeHtml(event.tone)}">
@@ -20104,6 +20105,7 @@ const state = {
     `;
     return `
       <section class="calendar-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-calendar-detail">Back to agenda</button>' : ""}
         <div class="command-hero">
           <div>
             <span class="metric-label">Review calendar</span>
@@ -20124,6 +20126,42 @@ const state = {
         </div>
       </section>
     `;
+  }
+
+  function renderCalendarAgenda() {
+    const range = state.calendarRange === 30 ? 30 : 14;
+    const limit = state.calendarAgendaLimit || 30;
+    const upcoming = companyRecords().filter((record) => !isClosedRecord(record))
+      .map((record) => ({ record, days: recordDueDays(record) }))
+      .filter(({ days }) => days !== null && days >= 0 && days <= range)
+      .sort((a, b) => a.days - b.days);
+    const groups = new Map();
+    for (const { record, days } of upcoming.slice(0, limit)) {
+      const date = days === 0 ? "Today" : formatDate(record.endDate);
+      if (!groups.has(date)) groups.set(date, []);
+      groups.get(date).push(record);
+    }
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro"><div><h2>Upcoming deadlines</h2><p>${upcoming.length} open records due from today through the next ${range} days.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-calendar-detail">Calendar details</button>
+        </div>
+        <div class="mode-toggle home-work-tabs" role="group" aria-label="Calendar date range">
+          ${[14, 30].map((days) => `<button type="button" data-action="calendar-range" data-days="${days}" aria-pressed="${range === days}">Next ${days} days</button>`).join("")}
+        </div>
+        ${[...groups].map(([date, rows]) => `
+          <section class="everyday-deadlines"><h2>${escapeHtml(date)}</h2><ul>
+            ${rows.map((record) => {
+              const title = escapeHtml(record.title || record.reference || "Untitled record");
+              const meta = `<span>${escapeHtml(record.type)} · ${escapeHtml(record.owner || "Unassigned")}</span>`;
+              return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+                ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}"><strong>${title}</strong>${meta}</button></li>`
+                : `<li class="report-readonly-row"><strong>${title}</strong>${meta}</li>`;
+            }).join("")}
+          </ul></section>`).join("") || '<div class="empty-state">No upcoming deadlines in this range.</div>'}
+        ${upcoming.length > limit ? '<button class="ghost-btn" type="button" data-action="calendar-show-more">Show more records</button>' : ""}
+        ${canAccessView("Reminders") ? '<button class="ghost-btn" type="button" data-view="Reminders">Review overdue and undated work</button>' : ""}
+      </section>`;
   }
 
   function buildRiskControlModel() {
@@ -104770,6 +104808,7 @@ const state = {
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
+        ["Deadline follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders groups overdue and undated records. Both open the tracker record directly when access allows.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
         ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
@@ -159186,6 +159225,17 @@ const state = {
       state.showMembershipPlans = !state.showMembershipPlans;
       render();
       scrollToTop();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-calendar-detail", "calendar-range", "calendar-show-more"].includes(action)) {
+      if (action === "toggle-calendar-detail") state.showDetailedCalendar = !state.showDetailedCalendar;
+      if (action === "calendar-range") {
+        state.calendarRange = Number(button.dataset.days);
+        state.calendarAgendaLimit = 30;
+      }
+      if (action === "calendar-show-more") state.calendarAgendaLimit = (state.calendarAgendaLimit || 30) + 30;
+      render();
+      if (action === "calendar-range") app.querySelector('[data-action="calendar-range"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
