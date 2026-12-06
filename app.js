@@ -104809,6 +104809,7 @@ const state = {
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
         ["Deadline follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders groups overdue and undated records. Both open the tracker record directly when access allows.", "green"],
+        ["Evidence review", "Verified locally", "The Documents checklist shows missing evidence beside each record and links back to the tracker.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
         ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
@@ -120909,11 +120910,12 @@ const state = {
 
   function documentGaps(record) {
     const gaps = [];
+    const commercial = !connectedWorkspace || userHasCommercialAccess(state.user);
     if (!record.sourceWorkbook || record.sourceWorkbook === "Manual entry") gaps.push("Source workbook");
     if (!record.sourceSheet || record.sourceSheet === "Manual entry") gaps.push("Source sheet");
-    if ((record.status === "Awarded" || record.type === "Project") && !record.agreementNo) gaps.push("Agreement no");
-    if (record.status === "Awarded" && !isYes(record.loaReceived)) gaps.push("LOA proof");
-    if ((record.agreementNo || record.type === "Project") && !isYes(record.agreementReceived)) gaps.push("Agreement file");
+    if (commercial && (record.status === "Awarded" || record.type === "Project") && !record.agreementNo) gaps.push("Agreement no");
+    if (commercial && record.status === "Awarded" && !isYes(record.loaReceived)) gaps.push("LOA proof");
+    if (commercial && (record.agreementNo || record.type === "Project") && !isYes(record.agreementReceived)) gaps.push("Agreement file");
     if (!record.endDate) gaps.push("Due/end date");
     if (!record.latestActivity && (record.rounds || []).length) gaps.push("Negotiation note");
     return gaps;
@@ -120994,8 +120996,10 @@ const state = {
 
   function renderDocumentsPage() {
     const model = buildDocumentsModel();
+    if (connectedWorkspace && !state.showDetailedDocuments) return renderDocumentSummary(model);
     return `
       <section class="documents-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-document-details">Back to evidence checklist</button>' : ""}
         <div class="document-kpis">
           ${renderInsightKpi("Document packs", `${model.packs.length}`, "Tender, EOI, project, award, and negotiation files")}
           ${renderInsightKpi("Source coverage", `${model.sourceCoverage}%`, "Records connected back to source workbooks")}
@@ -121122,6 +121126,34 @@ const state = {
         <button class="mini-btn" type="button" data-action="open-related-record" data-id="${escapeHtml(record.id)}">Open source</button>
       </article>
     `;
+  }
+
+  function renderDocumentSummary(model) {
+    const all = Boolean(state.showAllDocumentRecords);
+    const packs = all ? model.packs : model.gapPacks;
+    const limit = state.documentSummaryLimit || 20;
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro"><div><h2>Evidence checklist</h2><p>See which records have missing source or evidence details.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-document-details">Document details</button>
+        </div>
+        <div class="mode-toggle home-work-tabs" role="group" aria-label="Evidence filter">
+          <button type="button" data-action="filter-document-summary" data-group="gaps" aria-pressed="${!all}">Needs attention (${model.gapPacks.length})</button>
+          <button type="button" data-action="filter-document-summary" data-group="all" aria-pressed="${all}">All records (${model.packs.length})</button>
+        </div>
+        <section class="everyday-deadlines">
+          <h2>${all ? "All records" : "Needs attention"}</h2>
+          ${packs.length ? `<ul>${packs.slice(0, limit).map(({ record, gaps }) => {
+            const title = escapeHtml(record.title || record.reference || "Untitled record");
+            const status = gaps.length ? `Missing: ${gaps.join(", ")}` : "No gaps flagged";
+            const summary = `<strong>${title}</strong><span>${escapeHtml(status)}</span>`;
+            return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+              : `<li class="report-readonly-row">${summary}</li>`;
+          }).join("")}</ul>` : `<p>${all ? "No records yet." : "No evidence gaps flagged."}</p>`}
+          ${packs.length > limit ? '<button class="ghost-btn" type="button" data-action="more-document-records">Show more records</button>' : ""}
+        </section>
+      </section>`;
   }
 
   function renderDocumentGapList(packs) {
@@ -159236,6 +159268,17 @@ const state = {
       if (action === "calendar-show-more") state.calendarAgendaLimit = (state.calendarAgendaLimit || 30) + 30;
       render();
       if (action === "calendar-range") app.querySelector('[data-action="calendar-range"][aria-pressed="true"]')?.focus();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-document-details", "filter-document-summary", "more-document-records"].includes(action)) {
+      if (action === "toggle-document-details") state.showDetailedDocuments = !state.showDetailedDocuments;
+      if (action === "filter-document-summary") {
+        state.showAllDocumentRecords = button.dataset.group === "all";
+        state.documentSummaryLimit = 20;
+      }
+      if (action === "more-document-records") state.documentSummaryLimit = (state.documentSummaryLimit || 20) + 20;
+      render();
+      if (action === "filter-document-summary") app.querySelector('[data-action="filter-document-summary"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
