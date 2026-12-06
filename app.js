@@ -17918,6 +17918,7 @@ const state = {
 
   function commitImportRows() {
     if (!canEdit()) return;
+    if (connectedWorkspace && (!state.importPreview || state.importPreview.errors.length)) return;
     const preview = state.importPreview || buildImportPreview(state.importText);
     const cleanRows = preview.rows.filter((row) => !row.issues.length);
     if (!cleanRows.length) {
@@ -104734,6 +104735,7 @@ const state = {
         ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
         ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
         ["Daily workflow", "Verified locally", "New records stay as drafts until saved. EOIs convert in place. My work, owner suggestions, saved tracker views, and reports help users find work.", "green"],
+        ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
         ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
@@ -118818,11 +118820,13 @@ const state = {
   }
 
   function renderImportStudioPage() {
+    if (connectedWorkspace && !state.showDetailedImport) return renderSimpleImport();
     const model = buildImportStudioModel();
     const migrationPack = buildDataMigrationPackModel(model);
     const preview = model.preview;
     return `
       <section class="import-studio">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-import-analysis">Back to import</button>' : ""}
         <section class="import-console">
           <div>
             <span class="panel-label">Import normalization lab</span>
@@ -119057,6 +119061,35 @@ const state = {
         </div>
       </section>
     `;
+  }
+
+  function renderSimpleImport() {
+    const preview = state.importPreview;
+    const ready = preview && !preview.errors.length && preview.validCount > 0;
+    return `
+      <section class="everyday-intake everyday-import">
+        <article class="info-panel import-entry-panel">
+          <div class="info-head"><h2>Import records</h2>
+            <button class="ghost-btn" type="button" data-action="toggle-import-analysis">Data checks</button>
+          </div>
+          <p>Upload a CSV or paste rows copied from Excel. Preview the rows before importing.</p>
+          <div class="import-actions">
+            <label class="ghost-btn import-file-button">Upload CSV<input type="file" aria-label="Upload CSV" accept=".csv,.txt,.tsv" data-import-file></label>
+            <button class="ghost-btn" type="button" data-action="download-import-template">Download template</button>
+          </div>
+          <label for="importCsvText">Paste rows</label>
+          <textarea id="importCsvText" class="import-textarea" data-import-text spellcheck="false" rows="7" placeholder="Paste rows with column headings">${escapeHtml(state.importText)}</textarea>
+          <div class="import-toolbar">
+            <p class="import-message" role="status">${escapeHtml(state.importMessage)}</p>
+            <div class="import-toolbar-actions">
+              <button class="secondary-btn" type="button" data-action="preview-import">Preview rows</button>
+              <button class="primary-btn" type="button" data-action="commit-import" ${ready && canEdit() ? "" : "disabled"}>Import ready rows</button>
+              <button class="ghost-btn" type="button" data-action="clear-import">Clear</button>
+            </div>
+          </div>
+        </article>
+        ${preview ? renderImportPreviewPanel(preview) : ""}
+      </section>`;
   }
 
   function renderImportPreviewPanel(preview) {
@@ -158772,6 +158805,11 @@ const state = {
       previewImportText();
       return;
     }
+    if (action === "toggle-import-analysis" && connectedWorkspace) {
+      state.showDetailedImport = !state.showDetailedImport;
+      render();
+      return;
+    }
     if (action === "commit-import") {
       commitImportRows();
       return;
@@ -158930,6 +158968,16 @@ const state = {
     }
     if (event.target.matches("[data-import-text]")) {
       state.importText = event.target.value;
+      if (connectedWorkspace && state.importPreview) {
+        state.importPreview = null;
+        state.importMessage = "Rows changed. Preview again before importing.";
+        const root = event.target.closest(".everyday-import, .import-studio");
+        const commit = root?.querySelector('[data-action="commit-import"]');
+        if (commit) commit.disabled = true;
+        const message = root?.querySelector(".import-message");
+        if (message) message.textContent = state.importMessage;
+        root?.querySelector(".import-preview-panel")?.remove();
+      }
       return;
     }
     if (filter === "search") {

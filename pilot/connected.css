@@ -134,3 +134,7 @@ body { padding-bottom: 58px; }
 .everyday-tools-group > div { display: flex; gap: 5px; flex-wrap: wrap; }
 .everyday-tools-group button[aria-current="page"] { border-color: #247863; background: #edf8f3; }
 .everyday-tools-settings summary { cursor: pointer; padding-block: 6px; }
+.everyday-import .import-entry-panel { display: grid; gap: 12px; }
+.everyday-import .import-textarea { width: 100%; min-height: 120px; }
+.everyday-import .import-preview-wrap { overflow-x: auto; }
+.everyday-import .import-actions, .everyday-import .import-toolbar-actions { flex-wrap: wrap; }
