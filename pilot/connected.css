@@ -140,3 +140,10 @@ body { padding-bottom: 58px; }
 .everyday-import .import-actions, .everyday-import .import-toolbar-actions { flex-wrap: wrap; }
 .everyday-workspace .tracker-table .col-category { width: 130px; }
 .everyday-workspace .tracker-category { overflow-wrap: anywhere; }
+.tracker-sort-heading {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  gap: 4px; border: 0; background: none; padding: 2px 0;
+  color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer;
+}
+.tracker-sort-heading span { color: #397569; }
+.tracker-sort-heading:hover { text-decoration: underline; }

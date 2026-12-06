@@ -34,6 +34,12 @@
     ["category", "Category · A to Z"],
     ["client", "Client · A to Z"],
     ["reference", "Reference · ascending"],
+    ["status", "Status · A to Z"],
+    ["title-desc", "Title · Z to A"],
+    ["category-desc", "Category · Z to A"],
+    ["client-desc", "Client · Z to A"],
+    ["reference-desc", "Reference · descending"],
+    ["status-desc", "Status · Z to A"],
   ];
   const LANE_OPTIONS = [
     "All lanes",
@@ -15597,8 +15603,8 @@ const state = {
     const sort = state.trackerSort || "recent";
     if (sort === "recent") return records;
     const dateSort = sort === "due-asc" || sort === "due-desc";
-    const field = dateSort ? "endDate" : sort;
-    const direction = sort === "due-desc" ? -1 : 1;
+    const field = dateSort ? "endDate" : sort.replace(/-desc$/, "");
+    const direction = sort.endsWith("-desc") ? -1 : 1;
     return [...records].sort((left, right) => {
       const a = String(left[field] || "").trim();
       const b = String(right[field] || "").trim();
@@ -104758,7 +104764,7 @@ const state = {
       const connectedGates = [
         ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
         ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
-        ["Daily workflow", "Verified locally", "New records stay as drafts until saved. EOIs convert in place. My work, owner suggestions, saved tracker views, and reports help users find work.", "green"],
+        ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Category filters, sortable columns, and My work help users find records.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
@@ -149502,16 +149508,28 @@ const state = {
   }
 
   function renderTable(records) {
+    const heading = (label, className, ascending, descending = `${ascending}-desc`) => {
+      if (!connectedWorkspace) return `<th class="${className}">${label}</th>`;
+      const sort = state.trackerSort;
+      const direction = sort === ascending ? "ascending" : sort === descending ? "descending" : "none";
+      const next = direction === "ascending" ? descending : ascending;
+      const arrow = direction === "ascending" ? "↑" : direction === "descending" ? "↓" : "↕";
+      return `<th class="${className}" scope="col" aria-sort="${direction}">
+        <button class="tracker-sort-heading" type="button" data-action="sort-tracker-column" data-sort="${next}" data-sort-column="${ascending}">
+          ${label} <span aria-hidden="true">${arrow}</span>
+        </button>
+      </th>`;
+    };
     return `
       <table class="tracker-table">
         <thead>
           <tr>
-            <th class="col-ref">Reference</th>
-            <th class="col-client">Client</th>
-            <th class="col-title">Title</th>
-            ${connectedWorkspace ? '<th class="col-category" scope="col">Category</th>' : ""}
-            <th class="col-status">Status</th>
-            <th class="col-date">Due / Last</th>
+            ${heading("Reference", "col-ref", "reference")}
+            ${heading("Client", "col-client", "client")}
+            ${heading("Title", "col-title", "title")}
+            ${connectedWorkspace ? heading("Category", "col-category", "category") : ""}
+            ${heading("Status", "col-status", "status")}
+            ${heading("Due / Last", "col-date", "due-asc", "due-desc")}
             <th class="col-actions">Actions</th>
           </tr>
         </thead>
@@ -158909,6 +158927,15 @@ const state = {
       state.selectedId = null;
       render();
       app.querySelector('[data-action="reset-tracker-view"]')?.focus();
+      return;
+    }
+    if (action === "sort-tracker-column" && connectedWorkspace) {
+      state.trackerSort = button.dataset.sort;
+      rememberTrackerView();
+      render();
+      app.querySelectorAll("[data-sort-column]").forEach((item) => {
+        if (item.dataset.sortColumn === button.dataset.sortColumn) item.focus();
+      });
       return;
     }
     if (action === "add") {
