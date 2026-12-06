@@ -150234,7 +150234,7 @@ const state = {
             <div class="everyday-field-pair">${field("Reference", "reference")}${field("Client", "client")}</div>
             <div class="everyday-field-pair">
               <label><span>Status</span><select name="status" ${editable ? "" : "disabled"}>${options.map((status) =>
-                `<option ${status === record.status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
+                `<option value="${escapeHtml(status)}" ${status === record.status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
               ${field("Owner", "owner")}
             </div>
             ${field("Due date", "endDate", "date")}
@@ -150251,6 +150251,26 @@ const state = {
           </form>
         </div>
       </aside>`;
+  }
+
+  function recordFormHasEdits() {
+    if (!connectedWorkspace || !canEdit()) return false;
+    const form = app.querySelector("#everydayRecordForm");
+    if (!form) return false;
+    const record = companyRecords().find((item) => item.id === form.dataset.id);
+    if (!record) return false;
+    return recordFormChanges(form, record).length > 0;
+  }
+
+  function recordFormChanges(form, record) {
+    return [...new FormData(form)].filter(([field, value]) => {
+      const saved = String(record[field] ?? "");
+      if (form.elements.namedItem(field).type !== "date") return value !== saved;
+      const date = document.createElement("input");
+      date.type = "date";
+      date.value = saved;
+      return value !== date.value;
+    });
   }
 
   function renderRound(round) {
@@ -151086,6 +151106,21 @@ const state = {
     if (requestDueNow) requestDueNow.textContent = formatBillingValue(membership.dueNow);
   }
 
+  document.addEventListener("click", (event) => {
+    if (!connectedWorkspace) return;
+    const trigger = event.target.closest("[data-action], [data-view], [data-density], [data-tracker-mode], [data-quick-status]");
+    if (!trigger || !recordFormHasEdits()) return;
+    if (window.confirm("Discard your unsaved record edits?")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  window.addEventListener("beforeunload", (event) => {
+    if (!recordFormHasEdits()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+
   document.addEventListener("submit", (event) => {
     if (event.target.id === "everydayRecordForm" && connectedWorkspace) {
       event.preventDefault();
@@ -151093,9 +151128,7 @@ const state = {
       const form = event.target;
       const record = companyRecords().find((item) => item.id === form.dataset.id);
       if (!record) return;
-      for (const [key, value] of new FormData(form)) {
-        if (String(record[key] ?? "") !== value) updateRecord(record.id, key, value);
-      }
+      for (const [key, value] of recordFormChanges(form, record)) updateRecord(record.id, key, value);
       render();
       app.querySelector('#everydayRecordForm button[type="submit"]')?.focus();
       return;
