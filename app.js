@@ -150172,6 +150172,7 @@ const state = {
         </aside>
       `;
     }
+    if (connectedWorkspace) return renderEverydayRecord(record);
     const rounds = record.rounds || [];
     const brief = buildRecordBrief(record);
     return `
@@ -150214,6 +150215,42 @@ const state = {
         </div>
       </aside>
     `;
+  }
+
+  function renderEverydayRecord(record) {
+    const editable = canEdit();
+    const field = (label, name, type = "text") => `
+      <label><span>${label}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"}></label>`;
+    const options = [...new Set([record.status, ...STATUS_OPTIONS])].filter(Boolean);
+    return `
+      <aside class="detail-panel everyday-record" aria-label="Record details">
+        <div class="detail-head">
+          <h2>${escapeHtml(record.title || "New record")}</h2>
+          <button class="ghost-btn" type="button" data-action="toggle-detail">Close details</button>
+        </div>
+        <div class="detail-body">
+          <form id="everydayRecordForm" data-id="${escapeHtml(record.id)}">
+            ${field("Title", "title")}
+            <div class="everyday-field-pair">${field("Reference", "reference")}${field("Client", "client")}</div>
+            <div class="everyday-field-pair">
+              <label><span>Status</span><select name="status" ${editable ? "" : "disabled"}>${options.map((status) =>
+                `<option ${status === record.status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
+              ${field("Owner", "owner")}
+            </div>
+            ${field("Due date", "endDate", "date")}
+            <label><span>Notes</span><textarea name="notes" rows="3" ${editable ? "" : "readonly"}>${escapeHtml(record.notes || "")}</textarea></label>
+            <details>
+              <summary>More record information</summary>
+              <div class="everyday-field-pair">${field("Category", "category")}${field("Start date", "startDate", "date")}</div>
+              ${renderSmartBrief(record)}
+              ${renderClientMemory(record)}
+              ${record.rounds?.length ? `<section><h3>Activity trail</h3>${record.rounds.map(renderRound).join("")}</section>` : ""}
+              ${record.sourceSheet ? `<p>Source: ${escapeHtml(record.sourceSheet)}</p>` : ""}
+            </details>
+            ${editable ? '<button class="secondary-btn" type="submit">Save details</button>' : ""}
+          </form>
+        </div>
+      </aside>`;
   }
 
   function renderRound(round) {
@@ -151050,6 +151087,19 @@ const state = {
   }
 
   document.addEventListener("submit", (event) => {
+    if (event.target.id === "everydayRecordForm" && connectedWorkspace) {
+      event.preventDefault();
+      if (!canEdit()) return;
+      const form = event.target;
+      const record = companyRecords().find((item) => item.id === form.dataset.id);
+      if (!record) return;
+      for (const [key, value] of new FormData(form)) {
+        if (String(record[key] ?? "") !== value) updateRecord(record.id, key, value);
+      }
+      render();
+      app.querySelector('#everydayRecordForm button[type="submit"]')?.focus();
+      return;
+    }
     if (event.target.id === "loginForm") {
       event.preventDefault();
       const form = new FormData(event.target);
@@ -158383,6 +158433,7 @@ const state = {
     if (action === "add") {
       if (connectedWorkspace && canEdit()) state.detailCollapsed = false;
       addRecord();
+      if (connectedWorkspace && canEdit()) app.querySelector('#everydayRecordForm [name="title"]')?.focus();
     }
     if (action === "export") exportCsv();
     if (action === "export-insights") exportInsightsPack();

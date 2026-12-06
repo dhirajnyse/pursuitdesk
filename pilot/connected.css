@@ -68,3 +68,13 @@ body { padding-bottom: 58px; }
 @media (min-width: 1261px) {
   .everyday-workspace .tracker-simple:not(.detail-collapsed) { grid-template-columns: minmax(0, 1fr) minmax(285px, 320px); }
 }
+.everyday-record .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.everyday-record form, .everyday-record label { display: grid; gap: 9px; min-width: 0; }
+.everyday-record form { gap: 14px; }
+.everyday-record label span { font-weight: 650; }
+.everyday-record input, .everyday-record select, .everyday-record textarea {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid #adbbb7; border-radius: 7px; font: inherit;
+}
+.everyday-record .everyday-field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: 10px; }
+.everyday-record summary { cursor: pointer; padding-block: 6px; font-weight: 650; }
+.everyday-record details > * + * { margin-top: 10px; }
