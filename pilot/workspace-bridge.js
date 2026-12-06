@@ -285,6 +285,10 @@
       const changes = collectChanges(acknowledged, latest).records;
       const label = (record) => record.title || record.reference || "Untitled record";
       const overlap = [];
+      const comparisons = [];
+      const fieldLabel = (field) => ({
+        endDate: "due date", startDate: "start date", valueText: "amount", valueAmount: "amount",
+      }[field] || field);
       for (const record of changes?.upsert || []) {
         const before = base.get(record.id);
         const current = remote.get(record.id);
@@ -294,9 +298,14 @@
             && !sameValue(before?.[field], record[field])
             && !sameValue(before?.[field], current[field])
             && !sameValue(record[field], current[field]));
-          if (fields.length) overlap.push(`${label(record)}: ${fields.map((field) =>
-            field === "endDate" ? "due date" : field === "valueText" || field === "valueAmount" ? "amount" : field
-          ).filter((field, index, labels) => labels.indexOf(field) === index).join(", ")}`);
+          if (fields.length) {
+            overlap.push(`${label(record)}: ${[...new Set(fields.map(fieldLabel))].join(", ")}`);
+            for (const field of fields) {
+              if (field === "valueAmount" && fields.includes("valueText")) continue;
+              if ([current[field], record[field]].some((value) => value != null && typeof value === "object")) continue;
+              comparisons.push({ title: label(record), field: fieldLabel(field), saved: current[field], draft: record[field] });
+            }
+          }
         }
       }
       for (const id of changes?.remove || []) {
@@ -307,10 +316,43 @@
       const detail = overlap.length
         ? ` Overlap: ${overlap.slice(0, 3).join("; ")}${overlap.length > 3 ? ", and more" : ""}.`
         : changes ? " No overlapping record fields were found." : "";
-      show("conflict", `Another session saved first. Your edits are still on this page.${detail} Download them before reloading.`, actions);
+      const recoveryActions = comparisons.length ? [["Compare edits", () => showConflictComparison(comparisons)], ...actions] : actions;
+      show("conflict", `Another session saved first. Your edits are still on this page.${detail} Download them before reloading.`, recoveryActions);
     } catch {
       // The original recovery actions remain usable if the latest snapshot is unavailable.
     }
+  }
+
+  function showConflictComparison(comparisons) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "workspace-conflict-dialog";
+    dialog.setAttribute("aria-labelledby", "conflict-comparison-title");
+    const add = (container, tag, text) => {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      container.append(element);
+      return element;
+    };
+    add(dialog, "h2", "Compare edits").id = "conflict-comparison-title";
+    add(dialog, "p", "Copy the text you want to keep, or download all unsaved changes before reloading.");
+    const list = add(dialog, "div", "");
+    list.className = "workspace-conflict-list";
+    for (const { title, field, saved, draft } of comparisons) {
+      const section = add(list, "section", "");
+      add(section, "h3", `${title} · ${field}`);
+      const values = add(section, "dl", "");
+      for (const [label, value] of [["Saved on the server", saved], ["Your unsaved edit", draft]]) {
+        const column = add(values, "div", "");
+        add(column, "dt", label);
+        add(column, "dd", value == null || value === "" ? "(Empty)" : String(value));
+      }
+    }
+    const close = add(dialog, "button", "Close");
+    close.className = "ghost-btn";
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   function retrySave() {
@@ -325,7 +367,10 @@
     const link = document.createElement("a");
     link.href = url;
     link.download = "pursuitdesk-unsaved-changes.json";
+    link.hidden = true;
+    document.body.append(link);
     link.click();
+    link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 

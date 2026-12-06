@@ -119,3 +119,12 @@ body { padding-bottom: 58px; }
 .reference-warning { margin: 0; color: #714711; font-size: 0.9em; }
 .reference-warning:empty { display: none; }
 .everyday-record .assign-to-me { justify-self: end; margin-top: -6px; }
+.workspace-conflict-dialog {
+  width: min(680px, calc(100vw - 28px)); max-height: calc(100dvh - 32px);
+  border: 1px solid #b9ccc5; border-radius: 14px; padding: 20px; color: #24433d;
+}
+.workspace-conflict-dialog::backdrop { background: #16322c55; }
+.workspace-conflict-list section { border-top: 1px solid #d7e5df; margin-block: 12px; }
+.workspace-conflict-list dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.workspace-conflict-list dt { font-weight: 700; }
+.workspace-conflict-list dd { margin: 4px 0 0; padding: 9px; background: #f3f8f5; white-space: pre-wrap; overflow-wrap: anywhere; }
