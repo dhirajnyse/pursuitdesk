@@ -104850,9 +104850,11 @@ const state = {
         ["Evidence review", "Verified locally", "The Documents checklist shows missing evidence beside each record and links back to the tracker.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
-        ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
-        ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
-        ["Team pilot", "Pending", "Use the app for a small set of active tenders for one week. Review whether records, owners, and deadlines stay current.", "amber"],
+      ];
+      const releaseSteps = [
+        ["Local walkthrough", "Collect feedback", "Ask an Editor to create an EOI, convert it to a tender, assign an owner, and find it in Reports. Fix issues that stop them."],
+        ["Shared staging", "Pending", "Set up a private HTTPS address before teammates need to work from their own devices. Check permissions, restart, and restore on that host."],
+        ["Team pilot", "Pending", "Track a small set of active tenders for one week. Confirm that owners, dates, and statuses stay current."],
       ];
       return `
         <section class="build-launch-roadmap" aria-label="Connected workspace build status">
@@ -104862,20 +104864,16 @@ const state = {
               <p>Run the first walkthrough on this PC. Teammates will need a shared private address to work from their own devices.</p>
             </div>
           </div>
-          <div class="build-launch-summary-grid">
-            ${connectedGates.map(([label, value, note, tone]) => `
-              <article class="tone-${tone}">
-                <span>${label}</span><strong>${value}</strong><p>${note}</p>
-              </article>`).join("")}
-          </div>
-          <section class="everyday-deadlines">
+          <section class="everyday-deadlines build-phase-next">
             <h2>Next improvements</h2>
-            <ol>
-              <li><strong>Now:</strong> test the full workflow locally as an Editor and fix issues that prevent people from finishing it.</li>
-              <li><strong>Before a shared release:</strong> set up private access and verify recovery on the host.</li>
-              <li><strong>After the pilot:</strong> use feedback on the new reminders view to decide whether notifications are needed. Schedule billing before a paid self-service launch.</li>
-            </ol>
+            <ol>${releaseSteps.map(([label, status, note]) => `
+              <li><div><strong>${label}</strong><span>${status}</span></div><p>${note}</p></li>
+            `).join("")}</ol>
           </section>
+          <details class="everyday-deadlines build-verified-checks">
+            <summary>Completed local checks (${connectedGates.length})</summary>
+            <dl>${connectedGates.map(([label, , note]) => `<div><dt>${label}</dt><dd>${note}</dd></div>`).join("")}</dl>
+          </details>
         </section>`;
     }
     const roadmap = buildBuildLaunchRoadmap(tracker);

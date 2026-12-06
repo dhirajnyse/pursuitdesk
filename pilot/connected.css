@@ -167,3 +167,10 @@ body { padding-bottom: 58px; }
 .simple-bid-row .simple-bid-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .simple-bid-actions select { padding: 7px; border-radius: 6px; font: inherit; }
 .everyday-deadlines .simple-bid-actions button { width: auto; padding: 7px; }
+.build-phase-next ol { display: grid; gap: 12px; padding-inline-start: 22px; margin-bottom: 0; }
+.build-phase-next li > div { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.build-phase-next li > div > span { color: #765115; background: #fff4df; padding: 1px 7px; border-radius: 6px; font-size: .85em; }
+.build-verified-checks summary { cursor: pointer; font-weight: 700; }
+.build-verified-checks dl { display: grid; gap: 11px; margin: 12px 0 0; }
+.build-verified-checks dt { font-weight: 700; }
+.build-verified-checks dd { margin: 2px 0 0; color: #4b625c; }
