@@ -104600,20 +104600,19 @@ const state = {
   function renderBuildLaunchRoadmap(tracker) {
     if (connectedWorkspace) {
       const connectedGates = [
-        ["Full workspace", "Connected", "Original rooms, tracker views, reports, and workflow receipts use company-scoped shared storage.", "green"],
-        ["Accounts and access", "Connected", "Sign-in, roles, section grants, commercial field access, and password changes are enforced by the server.", "green"],
-        ["Save and recovery", "Rehearsal", "Changes use version checks. Backups and restore checks are available for the pilot operator.", "blue"],
-        ["Hosted staging", "Pending", "Configure the private HTTPS environment, persistent storage, monitoring, and recovery before inviting the company.", "amber"],
-        ["Company acceptance", "Pending", "Run the complete workflow with the pilot owner and record the remaining issues.", "amber"],
-        ["Billing automation", "Pending", "Membership calculations and commercial plans still need payment and invoice integrations.", "amber"],
+        ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
+        ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
+        ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
+        ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
+        ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
+        ["Team pilot", "Pending", "Use the app for a small set of active tenders for one week. Review whether records, owners, and deadlines stay current.", "amber"],
       ];
       return `
         <section class="build-launch-roadmap" aria-label="Connected workspace build status">
           <div class="build-launch-roadmap-hero">
             <div>
-              <span class="metric-label">Connected workspace</span>
-              <h3>Full PursuitDesk integration</h3>
-              <p>The original v1149 workspace now saves company data and workflow history to the server. The release archive below describes the prototype build history.</p>
+              <h3>Ready for a local pilot</h3>
+              <p>Run the first walkthrough on this PC. Teammates will need a shared private address to work from their own devices.</p>
             </div>
           </div>
           <div class="build-launch-summary-grid">
@@ -104622,6 +104621,14 @@ const state = {
                 <span>${label}</span><strong>${value}</strong><p>${note}</p>
               </article>`).join("")}
           </div>
+          <section class="everyday-deadlines">
+            <h2>Next improvements</h2>
+            <ol>
+              <li><strong>Before inviting the team:</strong> set up shared access and test recovery on the host.</li>
+              <li><strong>During the pilot:</strong> fix the biggest workflow problem the first colleague encounters.</li>
+              <li><strong>After the pilot:</strong> improve deadline reminders and saved views if the team needs them. Schedule automated billing before a paid self-service launch.</li>
+            </ol>
+          </section>
         </section>`;
     }
     const roadmap = buildBuildLaunchRoadmap(tracker);
@@ -105123,6 +105130,13 @@ const state = {
   }
 
   function renderBuildPhasePage() {
+    if (connectedWorkspace && !state.showBuildArchive) {
+      return `
+        <section class="build-phase-workspace">
+          ${renderBuildLaunchRoadmap()}
+          <button class="ghost-btn" type="button" data-action="toggle-build-archive">View prototype release archive</button>
+        </section>`;
+    }
     const commandModel = buildCommandCenterModel();
     const tracker = buildProductBuildTracker();
     const doneCount = tracker.phases.filter(([, , status]) => status === "Done").length;
@@ -105130,6 +105144,7 @@ const state = {
     const mostlyDoneCount = tracker.phases.filter(([, , status]) => status === "Mostly done").length;
     return `
       <section class="build-phase-workspace">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-build-archive">Back to launch readiness</button>' : ""}
         <section class="build-phase-console">
           <div>
             <span class="panel-label">Admin build room</span>
@@ -158593,6 +158608,12 @@ const state = {
     }
     if (action === "toggle-detailed-command" && connectedWorkspace) {
       state.showDetailedCommand = !state.showDetailedCommand;
+      render();
+      scrollToTop();
+      return;
+    }
+    if (action === "toggle-build-archive" && connectedWorkspace) {
+      state.showBuildArchive = !state.showBuildArchive;
       render();
       scrollToTop();
       return;
