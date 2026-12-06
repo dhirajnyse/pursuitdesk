@@ -147,3 +147,5 @@ body { padding-bottom: 58px; }
 }
 .tracker-sort-heading span { color: #397569; }
 .tracker-sort-heading:hover { text-decoration: underline; }
+.tracker-results-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px; }
+.tracker-results-bar > span { color: #4b625c; font-size: .9rem; }

@@ -104764,7 +104764,7 @@ const state = {
       const connectedGates = [
         ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
         ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
-        ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Category filters, sortable columns, and My work help users find records.", "green"],
+        ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show how many records match and can be cleared together.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
@@ -148997,6 +148997,8 @@ const state = {
     const everyday = Boolean(connectedWorkspace);
     const advanced = !everyday || state.showTrackerTools;
     const counterRecords = sectionRecords();
+    const filtered = Boolean(state.filters.search || state.filters.type !== "All" || state.filters.status !== "All"
+      || state.filters.category !== "All" || (state.filters.lane && state.filters.lane !== "All lanes"));
     const categories = everyday
       ? [...new Set(counterRecords.map((record) => record.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
       : uniqueOptions("category");
@@ -149075,6 +149077,10 @@ const state = {
             </div>
           </section>
 
+          ${everyday ? `<div class="tracker-results-bar">
+            <span>${records.length} of ${counterRecords.length} records</span>
+            ${filtered ? '<button class="ghost-btn" type="button" data-action="clear-tracker-filters">Clear filters</button>' : ""}
+          </div>` : ""}
           ${advanced ? renderWorkScopePanel(counterRecords) : ""}
 
           <div class="table-panel">
@@ -149084,7 +149090,7 @@ const state = {
                 <h2>${state.view === "Projects" ? "Projects" : "Tenders"}</h2>
               </div>
               <div class="table-head-meta">
-                <span>${records.length} visible</span>
+                ${everyday ? "" : `<span>${records.length} visible</span>`}
                 <strong>${trackerMeta}</strong>
               </div>
             </div>
@@ -158927,6 +158933,15 @@ const state = {
       state.selectedId = null;
       render();
       app.querySelector('[data-action="reset-tracker-view"]')?.focus();
+      return;
+    }
+    if (action === "clear-tracker-filters" && connectedWorkspace) {
+      Object.assign(state.filters, { search: "", type: "All", status: "All", category: "All", lane: "All lanes" });
+      state.selectedId = null;
+      state.detailCollapsed = true;
+      rememberTrackerView();
+      render();
+      app.querySelector('[data-filter="search"]')?.focus();
       return;
     }
     if (action === "sort-tracker-column" && connectedWorkspace) {
