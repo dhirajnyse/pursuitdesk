@@ -19814,9 +19814,11 @@ const state = {
   }
 
   function renderWeeklyReviewPage() {
+    if (connectedWorkspace && !state.showDetailedWeeklyReview) return renderSimpleWeeklyAgenda();
     const model = cachedRenderModel("weeklyReview", () => buildWeeklyReviewModel());
     return `
       <section class="weekly-review-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-weekly-review-details">Back to weekly agenda</button>' : ""}
         <div class="command-hero weekly-hero">
           <div>
             <span class="metric-label">Weekly review room</span>
@@ -19888,6 +19890,36 @@ const state = {
     const noDate = events.filter((event) => event.days === null);
     const focusScore = Math.max(0, Math.min(100, Math.round(100 - Math.min(60, overdue.length * 2) - Math.min(25, noDate.length * 3))));
     return { events, focusScore, next30, noDate, overdue };
+  }
+
+  function renderSimpleWeeklyAgenda() {
+    const open = companyRecords().filter((record) => !isClosedRecord(record))
+      .map((record) => ({ record, days: recordDueDays(record) }))
+      .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+    const sections = [
+      ["Overdue", open.filter(({ days }) => days !== null && days < 0), "No overdue records."],
+      ["Due in the next 7 days", open.filter(({ days }) => days !== null && days >= 0 && days <= 7), "Nothing due in the next 7 days."],
+      ["Needs an owner", open.filter(({ record }) => !String(record.owner || "").trim()), "Every open record has an owner."],
+    ];
+    const limit = state.weeklyAgendaLimit || 6;
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro"><div><h2>Weekly agenda</h2><p>Agree the next action, owner, and date for each item.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-weekly-review-details">Detailed weekly review</button>
+        </div>
+        ${sections.map(([label, rows, empty]) => `
+          <section class="everyday-deadlines">
+            <h2>${label} <small>(${rows.length})</small></h2>
+            ${rows.length ? `<ul>${rows.slice(0, limit).map(({ record, days }) => {
+              const title = escapeHtml(record.title || record.reference || "Untitled record");
+              const summary = `<strong>${title}</strong><span>${escapeHtml(record.owner || "Unassigned")} · ${escapeHtml(dueLabel(days))}</span>`;
+              return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+                ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+                : `<li class="report-readonly-row">${summary}</li>`;
+            }).join("")}</ul>` : `<p>${empty}</p>`}
+          </section>`).join("")}
+        ${sections.some(([, rows]) => rows.length > limit) ? '<button class="ghost-btn" type="button" data-action="weekly-agenda-more">Show more records</button>' : ""}
+      </section>`;
   }
 
   function renderBidDecisions(model) {
@@ -104883,7 +104915,7 @@ const state = {
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
-        ["Follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders and Risk highlight records that need a deadline or owner and link to the tracker when access allows.", "green"],
+        ["Follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders, Risk, and Weekly Review highlight overdue work and gaps in ownership or dates.", "green"],
         ["Evidence and agreements", "Verified locally", "Documents and Contracts show gaps and link to the tracker, where authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
@@ -159504,6 +159536,12 @@ const state = {
       if (action === "more-risk-followup") state.riskFollowUpLimit = (state.riskFollowUpLimit || 20) + 20;
       render();
       if (action === "filter-risk-followup") app.querySelector('[data-action="filter-risk-followup"][aria-pressed="true"]')?.focus();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-weekly-review-details", "weekly-agenda-more"].includes(action)) {
+      if (action === "toggle-weekly-review-details") state.showDetailedWeeklyReview = !state.showDetailedWeeklyReview;
+      else state.weeklyAgendaLimit = (state.weeklyAgendaLimit || 6) + 6;
+      render();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
