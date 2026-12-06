@@ -86234,6 +86234,7 @@ const state = {
               <span>${escapeHtml(record.endDate || "No due date")}${record.endDate && record.endDate < todayKey ? " · Overdue" : ""}</span>
             </button></li>`).join("")}</ul>` : `<p>${showAssigned ? "No open records assigned to you." : "No upcoming or overdue deadlines."}</p>`}
           ${followUpRows.length > limit ? '<button class="ghost-btn" type="button" data-action="home-work-more">Show more records</button>' : ""}
+          ${canAccessView("Reminders") ? '<button class="ghost-btn" type="button" data-view="Reminders">Open reminders</button>' : ""}
         </section>
       </section>`;
   }
@@ -104790,7 +104791,7 @@ const state = {
             <ol>
               <li><strong>Now:</strong> test the full workflow locally as an Editor and fix issues that prevent people from finishing it.</li>
               <li><strong>Before a shared release:</strong> set up private access and verify recovery on the host.</li>
-              <li><strong>After the pilot:</strong> improve deadline reminders if the team still misses follow-ups. Schedule billing before a paid self-service launch.</li>
+              <li><strong>After the pilot:</strong> use feedback on the new reminders view to decide whether notifications are needed. Schedule billing before a paid self-service launch.</li>
             </ol>
           </section>
         </section>`;
@@ -121269,9 +121270,11 @@ const state = {
   }
 
   function renderRemindersPage() {
+    if (connectedWorkspace && !state.showDetailedReminders) return renderSimpleReminders();
     const model = buildReminderModel();
     return `
       <section class="reminder-desk">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-detailed-reminders">Back to reminders</button>' : ""}
         <div class="reminder-kpis">
           ${renderInsightKpi("Open reminders", `${model.tasks.length}`, "Generated from active tender and project records")}
           ${renderInsightKpi("Overdue", `${model.overdue}`, "Past due records needing immediate cleanup")}
@@ -121338,6 +121341,40 @@ const state = {
         </div>
       </section>
     `;
+  }
+
+  function renderSimpleReminders() {
+    const records = companyRecords().filter((record) => !isClosedRecord(record))
+      .map((record) => ({ record, days: recordDueDays(record) }))
+      .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+    const groups = [
+      ["overdue", "Overdue", ({ days }) => days !== null && days < 0],
+      ["today", "Due today", ({ days }) => days === 0],
+      ["upcoming", "Next 14 days", ({ days }) => days !== null && days > 0 && days <= 14],
+      ["undated", "No due date", ({ days }) => days === null],
+    ].map(([key, label, matches]) => [key, label, records.filter(matches)]);
+    const active = groups.find(([key]) => key === state.reminderSummaryFilter) || groups.find(([, , rows]) => rows.length) || groups[0];
+    const limit = state.reminderSummaryLimit || 15;
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro"><div><h2>Follow up</h2><p>Review deadlines and open the records that need attention.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-detailed-reminders">Detailed reminders</button>
+        </div>
+        <div class="everyday-cards" role="group" aria-label="Filter reminders">
+          ${groups.map(([key, label, rows]) => `<button type="button" data-action="filter-reminders" data-group="${key}" aria-pressed="${active[0] === key}">
+            <strong>${label}</strong><span>${rows.length} records</span><span aria-hidden="true">→</span></button>`).join("")}
+        </div>
+        <section class="everyday-deadlines"><h2>${active[1]}</h2>
+          ${active[2].length ? `<ul>${active[2].slice(0, limit).map(({ record }) => {
+            const title = escapeHtml(record.title || record.reference || "Untitled record");
+            const meta = `<span>${escapeHtml(record.owner || "Unassigned")} · ${escapeHtml(record.endDate ? formatDate(record.endDate) : "No due date")}</span>`;
+            return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}"><strong>${title}</strong>${meta}</button></li>`
+              : `<li class="report-readonly-row"><strong>${title}</strong>${meta}</li>`;
+          }).join("")}</ul>` : "<p>No records in this group.</p>"}
+          ${active[2].length > limit ? '<button class="ghost-btn" type="button" data-action="more-reminders">Show more records</button>' : ""}
+        </section>
+      </section>`;
   }
 
   function renderReminderLane(lane) {
@@ -159019,6 +159056,17 @@ const state = {
       state.showBuildArchive = !state.showBuildArchive;
       render();
       scrollToTop();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
+      if (action === "toggle-detailed-reminders") state.showDetailedReminders = !state.showDetailedReminders;
+      if (action === "filter-reminders") {
+        state.reminderSummaryFilter = button.dataset.group;
+        state.reminderSummaryLimit = 15;
+      }
+      if (action === "more-reminders") state.reminderSummaryLimit = (state.reminderSummaryLimit || 15) + 15;
+      render();
+      if (action === "filter-reminders") app.querySelector('[data-action="filter-reminders"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && (button.dataset.reportSummary || action === "show-more-report-rows" || action === "toggle-detailed-reports")) {
