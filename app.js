@@ -86048,6 +86048,37 @@ const state = {
       signals,
     };
   }
+  function renderHomePipelineValue(records) {
+    const tenders = records.filter((record) => record.type === "Tender");
+    const open = tenders.filter((record) => !isClosedRecord(record));
+    if (!userHasCommercialAccess(state.user)) {
+      return `<section class="everyday-deadlines"><h2>Open tenders</h2><p>${open.length} records</p></section>`;
+    }
+    const awarded = tenders.filter((record) => record.status === "Awarded");
+    const hasValue = ({ valueAmount }) => typeof valueAmount === "number" && Number.isFinite(valueAmount);
+    const missing = [...open, ...awarded].filter((record) => !hasValue(record)).length;
+    const totals = (rows) => {
+      const byCurrency = new Map();
+      for (const record of rows.filter(hasValue)) {
+        const currency = record.currency || state.data.company.currency || "AED";
+        byCurrency.set(currency, (byCurrency.get(currency) || 0) + record.valueAmount);
+      }
+      return byCurrency.size
+        ? [...byCurrency].map(([currency, total]) =>
+          `${currency} ${total.toLocaleString("en", { maximumFractionDigits: 2 })}`).join(" · ")
+        : "No values recorded";
+    };
+    return `
+      <section class="everyday-deadlines home-pipeline-value">
+        <h2>Pipeline value</h2>
+        <dl>
+          <div><dt>Open tender value</dt><dd>${escapeHtml(totals(open))}</dd></div>
+          <div><dt>Awarded tender value</dt><dd>${escapeHtml(totals(awarded))}</dd></div>
+        </dl>
+        ${missing ? `<p>${missing} ${missing === 1 ? "tender needs a value" : "tenders need a value"}.</p>` : ""}
+      </section>`;
+  }
+
   function renderEverydayHome() {
     const destinations = [
       ["Tenders", "Track opportunities and submissions"],
@@ -86075,6 +86106,7 @@ const state = {
             <button type="button" data-view="${view}"><strong>${view}</strong><span>${description}</span><span aria-hidden="true">→</span></button>
           `).join("")}
         </div>
+        ${canAccessView("Tenders") ? renderHomePipelineValue(records) : ""}
         <section class="everyday-deadlines">
           <h2>Deadlines</h2>
           <p>Overdue and due in the next 14 days</p>

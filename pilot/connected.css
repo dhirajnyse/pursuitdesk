@@ -98,3 +98,6 @@ body { padding-bottom: 58px; }
 }
 .pilot-user-home { width: min(100%, 350px); }
 .pilot-user-home .everyday-cards { grid-template-columns: minmax(0, 1fr); }
+.home-pipeline-value dl { display: grid; gap: 10px; margin: 12px 0; }
+.home-pipeline-value dt { color: #4b625c; }
+.home-pipeline-value dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
