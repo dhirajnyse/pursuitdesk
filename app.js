@@ -18047,7 +18047,7 @@ const state = {
     const amount = Number(record.valueAmount) || 0;
     const reasons = [];
     if (amount >= floor && amount > 0) reasons.push("High value");
-    if (["Awarded", "Completed"].includes(record.status) && !record.agreementNo) reasons.push("Agreement gap");
+    if ((!connectedWorkspace || userHasCommercialAccess(state.user)) && ["Awarded", "Completed"].includes(record.status) && !record.agreementNo) reasons.push("Agreement gap");
     if (record.status === "Submitted" && (record.rounds || []).length > 0) reasons.push("Negotiated submission");
     if (!record.sourceSheet || !record.sourceWorkbook) reasons.push("Source gap");
     return reasons;
@@ -104849,6 +104849,7 @@ const state = {
         ["Deadline follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders groups overdue and undated records. Both open the tracker record directly when access allows.", "green"],
         ["Evidence review", "Verified locally", "The Documents checklist shows missing evidence beside each record and links back to the tracker.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
+        ["Review and activity", "Verified locally", "Governance separates records waiting for review from recent workspace activity.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
       ];
       const releaseSteps = [
@@ -119376,8 +119377,10 @@ const state = {
 
   function renderGovernancePage() {
     const model = buildGovernanceModel();
+    if (connectedWorkspace && !state.showDetailedGovernance) return renderGovernanceSummary(model);
     return `
       <section class="governance-desk">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-governance-details">Back to review and activity</button>' : ""}
         <section class="governance-console">
           <div>
             <span class="panel-label">Trust control</span>
@@ -119503,6 +119506,39 @@ const state = {
         </div>
       </section>
     `;
+  }
+
+  function renderGovernanceSummary(model) {
+    const activity = Boolean(state.showGovernanceActivity);
+    const limit = state.governanceSummaryLimit || 15;
+    return `
+      <section class="everyday-intake everyday-reports">
+        <div class="everyday-intro"><div><h2>Review and activity</h2><p>Review flagged records or check recent workspace changes.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-governance-details">Governance details</button>
+        </div>
+        <div class="mode-toggle home-work-tabs" role="group" aria-label="Governance view">
+          <button type="button" data-action="governance-summary-mode" data-mode="reviews" aria-pressed="${!activity}">Needs review (${model.pendingReviews.length})</button>
+          <button type="button" data-action="governance-summary-mode" data-mode="activity" aria-pressed="${activity}">Recent activity</button>
+        </div>
+        <section class="everyday-deadlines">
+          <h2>${activity ? "Recent activity" : "Needs review"}</h2>
+          ${activity ? model.auditRows.length ? `<ul>${model.auditRows.slice(0, limit).map((entry) => `
+            <li class="governance-activity-row">
+              <strong>${escapeHtml(entry.action || "Workspace activity")}</strong>
+              <span>${escapeHtml([entry.actor, formatAuditTime(entry.ts)].filter(Boolean).join(" · "))}</span>
+              ${entry.target || entry.detail ? `<p>${escapeHtml([entry.target, entry.detail].filter(Boolean).join(" · "))}</p>` : ""}
+            </li>`).join("")}</ul>` : "<p>No recent activity.</p>"
+            : model.pendingReviews.length ? `<ul>${model.pendingReviews.slice(0, limit).map(({ record, reasons }) => `
+              <li class="simple-bid-row">
+                <div><strong>${escapeHtml(record.title || record.reference || "Untitled record")}</strong><p>${escapeHtml(reasons.join(" · "))}</p></div>
+                <div class="simple-bid-actions">
+                  ${canAccessView(record.type === "Project" ? "Projects" : "Tenders") ? `<button class="ghost-btn" type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">Open record</button>` : ""}
+                  ${canEdit() ? `<button class="ghost-btn" type="button" data-action="mark-governance-reviewed" data-id="${escapeHtml(record.id)}">Mark reviewed</button>` : ""}
+                </div>
+              </li>`).join("")}</ul>` : "<p>No records are waiting for review.</p>"}
+          ${(activity ? model.auditRows.length : model.pendingReviews.length) > limit ? '<button class="ghost-btn" type="button" data-action="more-governance-summary">Show more</button>' : ""}
+        </section>
+      </section>`;
   }
 
   function renderGovernanceReviewQueue(items) {
@@ -159327,6 +159363,17 @@ const state = {
       if (action === "more-bid-summary") state.bidSummaryLimit = (state.bidSummaryLimit || 20) + 20;
       render();
       if (action === "filter-bid-summary") app.querySelector('[data-action="filter-bid-summary"][aria-pressed="true"]')?.focus();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-governance-details", "governance-summary-mode", "more-governance-summary"].includes(action)) {
+      if (action === "toggle-governance-details") state.showDetailedGovernance = !state.showDetailedGovernance;
+      if (action === "governance-summary-mode") {
+        state.showGovernanceActivity = button.dataset.mode === "activity";
+        state.governanceSummaryLimit = 15;
+      }
+      if (action === "more-governance-summary") state.governanceSummaryLimit = (state.governanceSummaryLimit || 15) + 15;
+      render();
+      if (action === "governance-summary-mode") app.querySelector('[data-action="governance-summary-mode"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
