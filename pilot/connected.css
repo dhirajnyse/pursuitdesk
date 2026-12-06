@@ -114,3 +114,5 @@ body { padding-bottom: 58px; }
 .workspace-account-panel p { margin: 0; padding: 6px 8px; overflow-wrap: anywhere; }
 .workspace-account-panel button { text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 5px; cursor: pointer; padding: 8px; }
 .workspace-account-panel button:hover, .workspace-account-panel button:focus-visible { background: #edf8f3; }
+.home-work-tabs { margin-bottom: 10px; }
+.home-work-tabs [aria-pressed="true"] { background: #0b695b; color: #fff; }

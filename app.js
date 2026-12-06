@@ -86115,6 +86115,13 @@ const state = {
     const due = records.filter((record) => /^\d{4}-\d{2}-\d{2}$/.test(record.endDate)
       && record.endDate <= dateKey(horizon) && !closed.has(record.status))
       .sort((a, b) => a.endDate.localeCompare(b.endDate));
+    const owner = (value) => String(value || "").trim().toLowerCase();
+    const myWork = records.filter((record) => !closed.has(record.status) && owner(record.owner) === owner(state.user.name))
+      .map((record) => ({ record, days: recordDueDays(record) }))
+      .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+    const showAssigned = Boolean(state.showAssignedHomeWork);
+    const followUpRows = showAssigned ? myWork.map(({ record }) => record) : due;
+    const limit = state.homeWorkLimit || 6;
     return `
       <section class="everyday-home ${state.view === "Home" ? "pilot-user-home" : ""}">
         <header class="everyday-intro">
@@ -86128,13 +86135,17 @@ const state = {
         </div>
         ${canAccessView("Tenders") ? renderHomePipelineValue(records) : ""}
         <section class="everyday-deadlines">
-          <h2>Deadlines</h2>
-          <p>Overdue and due in the next 14 days</p>
-          ${due.length ? `<ul>${due.slice(0, 6).map((record) => `
+          <div class="mode-toggle home-work-tabs" role="group" aria-label="Choose work to review">
+            <button type="button" data-action="home-work-mode" data-mode="deadlines" aria-pressed="${!showAssigned}">Deadlines</button>
+            <button type="button" data-action="home-work-mode" data-mode="assigned" aria-pressed="${showAssigned}">My work <span>(${myWork.length})</span></button>
+          </div>
+          <p>${showAssigned ? "Open records assigned to you, earliest deadline first." : "Overdue and due in the next 14 days"}</p>
+          ${followUpRows.length ? `<ul>${followUpRows.slice(0, limit).map((record) => `
             <li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">
               <strong>${escapeHtml(record.title || record.reference || "Untitled record")}</strong>
-              <span>${escapeHtml(record.endDate)}${record.endDate < todayKey ? " · Overdue" : ""}</span>
-            </button></li>`).join("")}</ul>` : "<p>No upcoming or overdue deadlines.</p>"}
+              <span>${escapeHtml(record.endDate || "No due date")}${record.endDate && record.endDate < todayKey ? " · Overdue" : ""}</span>
+            </button></li>`).join("")}</ul>` : `<p>${showAssigned ? "No open records assigned to you." : "No upcoming or overdue deadlines."}</p>`}
+          ${followUpRows.length > limit ? '<button class="ghost-btn" type="button" data-action="home-work-more">Show more records</button>' : ""}
         </section>
       </section>`;
   }
@@ -158784,6 +158795,17 @@ const state = {
       state.selectedId = record.id;
       state.detailCollapsed = false;
       render();
+      return;
+    }
+    if (connectedWorkspace && (action === "home-work-mode" || action === "home-work-more")) {
+      if (action === "home-work-mode") {
+        state.showAssignedHomeWork = button.dataset.mode === "assigned";
+        state.homeWorkLimit = 6;
+      } else {
+        state.homeWorkLimit = (state.homeWorkLimit || 6) + 6;
+      }
+      render();
+      app.querySelector('.home-work-tabs [aria-pressed="true"]')?.focus();
       return;
     }
     if (action === "delete") deleteRecord(button.dataset.id);
