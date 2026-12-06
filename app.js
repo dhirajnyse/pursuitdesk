@@ -104847,7 +104847,7 @@ const state = {
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
         ["Deadline follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders groups overdue and undated records. Both open the tracker record directly when access allows.", "green"],
-        ["Evidence review", "Verified locally", "The Documents checklist shows missing evidence beside each record and links back to the tracker.", "green"],
+        ["Evidence and agreements", "Verified locally", "Documents and Contracts show gaps and link to the tracker, where authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
@@ -120824,8 +120824,10 @@ const state = {
 
   function renderContractsPage() {
     const model = buildContractsModel();
+    if (connectedWorkspace && !state.showDetailedContracts) return renderContractRegister(model);
     return `
       <section class="contracts-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-contract-details">Back to contracts</button>' : ""}
         <div class="contract-kpis">
           ${renderInsightKpi("Contract records", `${model.records.length}`, `${model.liveDelivery.length} live delivery records`)}
           ${renderInsightKpi("Agreement nos", `${model.withAgreement}`, `${model.missingAgreement} missing agreement numbers`)}
@@ -121045,6 +121047,33 @@ const state = {
     if (record.type === "Project" || record.status === "Awarded") score += 5;
     if (!record.endDate && !isClosedRecord(record)) score -= 8;
     return Math.max(8, Math.min(100, Math.round(score)));
+  }
+
+  function renderContractRegister(model) {
+    const all = Boolean(state.showAllContracts);
+    const rows = all ? model.enriched : model.gaps;
+    const limit = state.contractRegisterLimit || 20;
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro"><div><h2>Contract register</h2><p>Check agreements, letters of award, and delivery dates.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-contract-details">Contract details</button>
+        </div>
+        <div class="mode-toggle home-work-tabs" role="group" aria-label="Contract filter">
+          <button type="button" data-action="filter-contract-register" data-group="gaps" aria-pressed="${!all}">Needs attention (${model.gaps.length})</button>
+          <button type="button" data-action="filter-contract-register" data-group="all" aria-pressed="${all}">All contracts (${model.enriched.length})</button>
+        </div>
+        <section class="everyday-deadlines"><h2>${all ? "All contracts" : "Needs attention"}</h2>
+          ${rows.length ? `<ul>${rows.slice(0, limit).map(({ record, risk, days }) => {
+            const title = escapeHtml(record.title || record.reference || "Untitled record");
+            const metadata = [risk, record.agreementNo ? `Agreement ${record.agreementNo}` : "", days !== null && days < 0 && !isClosedRecord(record) ? "Overdue" : ""].filter(Boolean).join(" · ");
+            const summary = `<strong>${title}</strong><span>${escapeHtml(metadata)}</span>`;
+            return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+              : `<li class="report-readonly-row">${summary}</li>`;
+          }).join("")}</ul>` : `<p>${all ? "No contract records yet." : "No contract gaps flagged."}</p>`}
+          ${rows.length > limit ? '<button class="ghost-btn" type="button" data-action="more-contract-records">Show more records</button>' : ""}
+        </section>
+      </section>`;
   }
 
   function buildDocumentsModel() {
@@ -150795,6 +150824,9 @@ const state = {
     const field = (label, name, type = "text") => `
       <label><span>${escapeHtml(label)}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"} ${draft && name === "title" ? "required" : ""} ${editable && name === "owner" ? 'list="record-owner-suggestions"' : ""}></label>`;
     const options = [...new Set([record.status, ...STATUS_OPTIONS])].filter(Boolean);
+    const evidenceSelect = (label, name) => `<label><span>${label}</span><select name="${name}" aria-label="${label}" ${editable ? "" : "disabled"}>
+      ${[...new Set(["", "Yes", "No", record[name] || ""])].map((value) => `<option value="${escapeHtml(value)}" ${value === (record[name] || "") ? "selected" : ""}>${escapeHtml(value || "Not recorded")}</option>`).join("")}
+    </select></label>`;
     return `
       <aside class="detail-panel everyday-record" aria-label="Record details">
         <div class="detail-head">
@@ -150821,6 +150853,9 @@ const state = {
             <details>
               <summary>More record information</summary>
               ${field("Start date", "startDate", "date")}
+              ${userHasCommercialAccess(state.user) && !draft ? `
+                ${field("Agreement number", "agreementNo")}
+                <div class="everyday-field-pair">${evidenceSelect("Agreement received", "agreementReceived")}${evidenceSelect("Letter of award received", "loaReceived")}</div>` : ""}
               ${renderSmartBrief(record)}
               ${renderClientMemory(record)}
               ${record.rounds?.length ? `<section><h3>Activity trail</h3>${record.rounds.map(renderRound).join("")}</section>` : ""}
@@ -151881,7 +151916,7 @@ const state = {
       const record = companyRecords().find((item) => item.id === form.dataset.id);
       if (!record) return;
       for (const [key, value] of recordFormChanges(form, record)) {
-        if (key !== "valueText" || userHasCommercialAccess(state.user)) updateRecord(record.id, key, value);
+        if (!["valueText", "agreementNo", "agreementReceived", "loaReceived"].includes(key) || userHasCommercialAccess(state.user)) updateRecord(record.id, key, value);
       }
       if (event.submitter?.value === "promote-eoi" && record.type === "EOI") {
         updateRecord(record.id, "type", "Tender");
@@ -159410,6 +159445,17 @@ const state = {
       if (action === "toggle-client-details") state.showDetailedClients = !state.showDetailedClients;
       else state.clientDirectoryLimit = (state.clientDirectoryLimit || 20) + 20;
       render();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-contract-details", "filter-contract-register", "more-contract-records"].includes(action)) {
+      if (action === "toggle-contract-details") state.showDetailedContracts = !state.showDetailedContracts;
+      if (action === "filter-contract-register") {
+        state.showAllContracts = button.dataset.group === "all";
+        state.contractRegisterLimit = 20;
+      }
+      if (action === "more-contract-records") state.contractRegisterLimit = (state.contractRegisterLimit || 20) + 20;
+      render();
+      if (action === "filter-contract-register") app.querySelector('[data-action="filter-contract-register"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
