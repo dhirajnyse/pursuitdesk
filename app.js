@@ -19890,10 +19890,48 @@ const state = {
     return { events, focusScore, next30, noDate, overdue };
   }
 
+  function renderBidDecisions(model) {
+    const pending = model.activeRows.filter(({ record }) => !state.data.bidDecisions[record.id]);
+    const all = Boolean(state.showAllBidRows);
+    const rows = all ? model.activeRows : pending;
+    const limit = state.bidSummaryLimit || 20;
+    return `
+      <section class="everyday-intake everyday-reports">
+        <div class="everyday-intro"><div><h2>Bid decisions</h2><p>Decide whether to bid, watch, or pass on each open opportunity.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-bid-details">Bid details</button>
+        </div>
+        <div class="mode-toggle home-work-tabs" role="group" aria-label="Bid decision filter">
+          <button type="button" data-action="filter-bid-summary" data-group="pending" aria-pressed="${!all}">Needs decision (${pending.length})</button>
+          <button type="button" data-action="filter-bid-summary" data-group="all" aria-pressed="${all}">All open (${model.activeRows.length})</button>
+        </div>
+        <section class="everyday-deadlines">
+          <h2>${all ? "All open opportunities" : "Needs decision"}</h2>
+          ${rows.length ? `<ul>${rows.slice(0, limit).map(({ record, dueDays, ready }) => {
+            const title = record.title || record.reference || "Untitled opportunity";
+            const decision = state.data.bidDecisions[record.id]?.decision || "";
+            const details = [record.type, record.client, dueLabel(dueDays), ready ? "Pack ready" : ""].filter(Boolean).join(" · ");
+            return `<li class="simple-bid-row">
+              <div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(details)}</p></div>
+              <div class="simple-bid-actions">
+                ${canEdit() ? `<select data-simple-bid-decision data-id="${escapeHtml(record.id)}" aria-label="Bid decision for ${escapeHtml(title)}">
+                  <option value="" disabled ${decision ? "" : "selected"}>Choose decision</option>
+                  ${["Bid", "Watch", "No-bid"].map((choice) => `<option ${choice === decision ? "selected" : ""}>${choice}</option>`).join("")}
+                </select>` : `<span>${escapeHtml(decision || "Needs decision")}</span>`}
+                ${canAccessView("Tenders") ? `<button class="ghost-btn" type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">Open record</button>` : ""}
+              </div>
+            </li>`;
+          }).join("")}</ul>` : `<p>${all ? "No open tenders or EOIs." : "All open opportunities have a decision."}</p>`}
+          ${rows.length > limit ? '<button class="ghost-btn" type="button" data-action="more-bid-summary">Show more records</button>' : ""}
+        </section>
+      </section>`;
+  }
+
   function renderBidDeskPage() {
     const model = buildBidDeskModel();
+    if (connectedWorkspace && !state.showDetailedBidDesk) return renderBidDecisions(model);
     return `
       <section class="bid-desk">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-bid-details">Back to bid decisions</button>' : ""}
         <section class="bid-console">
           <div>
             <span class="panel-label">Submission war room</span>
@@ -104810,6 +104848,7 @@ const state = {
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
         ["Deadline follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders groups overdue and undated records. Both open the tracker record directly when access allows.", "green"],
         ["Evidence review", "Verified locally", "The Documents checklist shows missing evidence beside each record and links back to the tracker.", "green"],
+        ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
         ["Colleague walkthrough", "Pending", "Have one colleague complete Intake → Tender → Reports without coaching, then fix anything that prevents them from finishing.", "amber"],
@@ -159281,6 +159320,17 @@ const state = {
       if (action === "filter-document-summary") app.querySelector('[data-action="filter-document-summary"][aria-pressed="true"]')?.focus();
       return;
     }
+    if (connectedWorkspace && ["toggle-bid-details", "filter-bid-summary", "more-bid-summary"].includes(action)) {
+      if (action === "toggle-bid-details") state.showDetailedBidDesk = !state.showDetailedBidDesk;
+      if (action === "filter-bid-summary") {
+        state.showAllBidRows = button.dataset.group === "all";
+        state.bidSummaryLimit = 20;
+      }
+      if (action === "more-bid-summary") state.bidSummaryLimit = (state.bidSummaryLimit || 20) + 20;
+      render();
+      if (action === "filter-bid-summary") app.querySelector('[data-action="filter-bid-summary"][aria-pressed="true"]')?.focus();
+      return;
+    }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
       if (action === "toggle-detailed-reminders") state.showDetailedReminders = !state.showDetailedReminders;
       if (action === "filter-reminders") {
@@ -159425,6 +159475,11 @@ const state = {
 
   document.addEventListener("change", (event) => {
     const filter = event.target.dataset.filter;
+    if (connectedWorkspace && event.target.matches("[data-simple-bid-decision]")) {
+      setBidDecision(event.target.dataset.id, event.target.value);
+      app.querySelector('[data-action="filter-bid-summary"][aria-pressed="true"]')?.focus();
+      return;
+    }
     if (connectedWorkspace && event.target.matches("[data-tracker-sort]")) {
       if (recordFormHasEdits() && !window.confirm("Discard your unsaved record edits?")) {
         event.target.value = state.trackerSort || "recent";
