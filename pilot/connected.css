@@ -155,3 +155,11 @@ body { padding-bottom: 58px; }
 .workspace-category-form { display: grid; gap: 10px; }
 .workspace-category-form h2, .workspace-category-form p { margin: 0; }
 .workspace-category-form textarea { width: 100%; padding: 8px; font: inherit; }
+.workspace-people .info-head p { margin: 4px 0 0; }
+.workspace-person { padding: 12px 0; border-top: 1px solid #e1ebe6; display: grid; gap: 8px; }
+.workspace-person-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 8px; }
+.workspace-person-head span { overflow-wrap: anywhere; color: #4b625c; }
+.workspace-people summary { cursor: pointer; font-weight: 650; }
+.workspace-people-add .team-form { margin-top: 10px; padding: 10px; box-shadow: none; }
+.workspace-access-form { display: grid; gap: 10px; padding-block: 8px; }
+.workspace-access-form > button { justify-self: start; }

@@ -104766,7 +104766,7 @@ const state = {
     if (connectedWorkspace) {
       const connectedGates = [
         ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
-        ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
+        ["People and access", "Verified locally", "Admins can add users and save several section permissions together. A separate pilot Editor can sign in and use the assigned sections.", "green"],
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
@@ -146024,6 +146024,7 @@ const state = {
   }
 
   function renderMembershipPage(stats, company) {
+    if (connectedWorkspace && !state.showMembershipPlans) return renderWorkspacePeople();
     const membership = membershipProjection(company);
     const webhookBlueprint = buildPaymentProviderWebhookBlueprint(membership, stats, company);
     const webhookEvidencePack = buildWebhookTestEvidencePack(webhookBlueprint, membership, stats, company);
@@ -146034,6 +146035,7 @@ const state = {
     const webhookIncidentCustomerNoticePack = buildWebhookIncidentCustomerNoticePack(webhookFailurePlaybook, downloadApprovalReviewBoard, membership, stats, company);
     return `
       <section class="membership-page" aria-labelledby="membershipTitle">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-membership-plans">Back to people</button>' : ""}
         <div class="membership-console">
           <div class="membership-copy">
             <span class="panel-label">Membership console</span>
@@ -150796,6 +150798,53 @@ const state = {
     `;
   }
 
+  function renderWorkspacePeople() {
+    const users = state.data.users.filter((user) => user.companyId === state.user.companyId && user.active !== false);
+    return `
+      <section class="everyday-intake workspace-people">
+        <article class="info-panel">
+          <div class="info-head">
+            <div><h2>People and access</h2><p>${users.length} active ${users.length === 1 ? "account" : "accounts"}</p></div>
+            <button class="ghost-btn" type="button" data-action="toggle-membership-plans">Plans and billing</button>
+          </div>
+          ${users.map((user) => {
+            const self = user.id === state.user.id;
+            const access = normalizeUserAccess(user);
+            return `
+              <article class="workspace-person">
+                <div class="workspace-person-head">
+                  <div><strong>${escapeHtml(user.name)}${self ? " (you)" : ""}</strong><br><span>${escapeHtml(user.email)}</span></div>
+                  ${self ? `<span class="status-pill">${escapeHtml(user.role)}</span>` : `
+                    <select class="table-select" aria-label="Role for ${escapeHtml(user.name)}" data-user-id="${escapeHtml(user.id)}" data-user-field="role">
+                      ${["Admin", "Editor", "Viewer"].map((role) => `<option ${role === user.role ? "selected" : ""}>${role}</option>`).join("")}
+                    </select>`}
+                </div>
+                ${!self && user.role !== "Admin" ? `
+                  <details>
+                    <summary>Section access · ${access.length} enabled</summary>
+                    <form class="workspace-access-form" data-section-access-form data-user-id="${escapeHtml(user.id)}">
+                      <div class="access-checks">
+                        ${GRANTABLE_ACCESS_SECTIONS.map((section) => `<label><input type="checkbox" name="access"
+                          value="${escapeHtml(section.key)}" ${access.includes(section.key) ? "checked" : ""}>
+                          <span>${escapeHtml(section.label)}</span></label>`).join("")}
+                      </div>
+                      <button class="primary-btn" type="submit">Save section access</button>
+                    </form>
+                  </details>` : ""}
+                ${!self ? `<div class="user-action-stack">
+                  ${user.role !== "Admin" ? `<button class="mini-btn" type="button" data-action="preview-user" data-user-id="${escapeHtml(user.id)}">Preview access</button>` : ""}
+                  <button class="mini-btn danger" type="button" data-action="delete-user" data-user-id="${escapeHtml(user.id)}">Deactivate</button>
+                </div>` : ""}
+              </article>`;
+          }).join("")}
+        </article>
+        <details class="info-panel workspace-people-add">
+          <summary>Add a user</summary>
+          ${renderUserForm()}
+        </details>
+      </section>`;
+  }
+
   function renderUserRow(user) {
     const access = new Set(normalizeUserAccess(user));
     const locked = !canAdmin() || user.role === "Admin";
@@ -150865,7 +150914,7 @@ const state = {
   function renderUserForm() {
     return `
       <form class="team-form" id="teamForm">
-        <h3>Add user and section access</h3>
+        ${connectedWorkspace ? "" : "<h3>Add user and section access</h3>"}
         <div class="field">
           <label for="newName">Name</label>
           <input id="newName" name="name" required>
@@ -150886,8 +150935,7 @@ const state = {
           <label for="newPassword">Password</label>
           <input id="newPassword" name="password" type="password" ${connectedWorkspace ? 'minlength="12" maxlength="128" autocomplete="new-password"' : 'value="demo123"'} required>
         </div>
-        <div class="field access-field">
-          <span>Section access</span>
+        ${connectedWorkspace ? '<details class="field access-field"><summary>Choose section access</summary>' : '<div class="field access-field"><span>Section access</span>'}
           <div class="access-checks form-access-checks">
             ${GRANTABLE_ACCESS_SECTIONS.map(
               (section) => `
@@ -150898,7 +150946,7 @@ const state = {
               `,
             ).join("")}
           </div>
-        </div>
+        ${connectedWorkspace ? "</details>" : "</div>"}
         <button class="primary-btn" type="submit">Add user</button>
       </form>
     `;
@@ -151355,6 +151403,8 @@ const state = {
   function deleteUser(id) {
     if (!canAdmin() || id === state.user.id) return;
     if (connectedWorkspace) {
+      const user = state.data.users.find((item) => item.id === id);
+      if (!user || !window.confirm(`Deactivate ${user.name}? Their current sessions will end.`)) return;
       connectedWorkspace.removeUser(id).catch((error) => window.alert(error.message));
       return;
     }
@@ -151709,6 +151759,17 @@ const state = {
     if (event.target.id === "teamForm") {
       event.preventDefault();
       addUser(event.target);
+    }
+    if (connectedWorkspace && event.target.matches("[data-section-access-form]")) {
+      event.preventDefault();
+      if (!canAdmin()) return;
+      const access = new FormData(event.target).getAll("access");
+      if (!access.length) {
+        window.alert("Choose at least one section.");
+        return;
+      }
+      connectedWorkspace.updateUserAccess(event.target.dataset.userId, access).catch((error) => window.alert(error.message));
+      return;
     }
 
     if (event.target.id === "intakeForm") {
@@ -159117,6 +159178,12 @@ const state = {
     }
     if (action === "toggle-build-archive" && connectedWorkspace) {
       state.showBuildArchive = !state.showBuildArchive;
+      render();
+      scrollToTop();
+      return;
+    }
+    if (action === "toggle-membership-plans" && connectedWorkspace) {
+      state.showMembershipPlans = !state.showMembershipPlans;
       render();
       scrollToTop();
       return;
