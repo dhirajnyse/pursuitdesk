@@ -14375,6 +14375,7 @@ const state = {
 
   function isKnownView(view) {
     const cleanView = String(view || "").trim();
+    if (connectedWorkspace && cleanView === "Home") return true;
     return ACCESS_SECTIONS.some((section) => section.view === cleanView);
   }
 
@@ -14681,6 +14682,7 @@ const state = {
   }
 
   function canAccessView(view, user = state.user) {
+    if (connectedWorkspace && view === "Home") return Boolean(user);
     return hasSectionAccess(sectionForView(view), user);
   }
 
@@ -14712,6 +14714,7 @@ const state = {
   function viewFromRoute(hash = window.location.hash) {
     const slug = String(hash || "").replace(/^#/, "").trim().toLowerCase();
     if (!slug) return "";
+    if (connectedWorkspace && slug === "home") return "Home";
     return ACCESS_SECTIONS.find((section) => viewRouteSlug(section.view) === slug)?.view || "";
   }
 
@@ -14812,6 +14815,7 @@ const state = {
   }
 
   function preferredStartView(user = state.user, memory = state.roomMemory) {
+    if (connectedWorkspace && user && !canAccessView("Command", user)) return "Home";
     const normalized = normalizeRoomMemory(memory);
     if (normalized.defaultView && canAccessView(normalized.defaultView, user)) return normalized.defaultView;
     return defaultViewForUser(user) || "No Access";
@@ -15761,6 +15765,9 @@ const state = {
   }
 
   function renderSideRailItem(view) {
+    if (connectedWorkspace && view === "Home") {
+      return `<button class="side-rail-link ${state.view === "Home" ? "active" : ""}" type="button" data-view="Home">Home</button>`;
+    }
     const section = sideRailSectionForView(view);
     if (!section || !hasSectionAccess(section.key)) return "";
     const active = state.view === section.view;
@@ -15774,7 +15781,7 @@ const state = {
   }
 
   function renderSideNavigation(company) {
-    const dailyViews = ["Command", "Tenders", "Projects", "Intake", "Reports"];
+    const dailyViews = [canAccessView("Command") ? "Command" : "Home", "Tenders", "Projects", "Intake", "Reports"];
     const sourceGroups = connectedWorkspace
       ? [{ label: "Daily work", views: dailyViews }, ...SIDE_RAIL_GROUPS.map((group) => ({
         ...group, views: group.views.filter((view) => !dailyViews.includes(view)),
@@ -16771,7 +16778,9 @@ const state = {
     const stats = metrics();
     const scopedMetrics = sectionMetrics(sectionRecords());
     const viewTitle =
-      state.view === "Command"
+      state.view === "Home"
+        ? "Home"
+        : state.view === "Command"
         ? connectedWorkspace && !state.showDetailedCommand ? "Home" : "Command center"
         : state.view === "Autopilot"
         ? "Pursuit autopilot"
@@ -16910,7 +16919,7 @@ const state = {
 
         <main class="main">
           ${renderPreviewBanner()}
-          <section class="workspace-header" ${connectedWorkspace && state.view === "Command" && !state.showDetailedCommand ? "hidden" : ""}>
+          <section class="workspace-header" ${connectedWorkspace && (state.view === "Home" || (state.view === "Command" && !state.showDetailedCommand)) ? "hidden" : ""}>
             <div class="workspace-title">
               <h1>${escapeHtml(viewTitle)}</h1>
               <p>${escapeHtml(viewCopy)}</p>
@@ -16921,7 +16930,9 @@ const state = {
           ${renderMetricsForView(state.view, scopedMetrics)}
 
           ${
-            state.view === "Command"
+            state.view === "Home"
+              ? renderEverydayHome()
+            : state.view === "Command"
               ? renderCommandCenterPage()
             : state.view === "Autopilot"
               ? renderPursuitAutopilotPage()
@@ -86054,10 +86065,10 @@ const state = {
       && record.endDate <= dateKey(horizon) && !closed.has(record.status))
       .sort((a, b) => a.endDate.localeCompare(b.endDate));
     return `
-      <section class="everyday-home">
+      <section class="everyday-home ${state.view === "Home" ? "pilot-user-home" : ""}">
         <header class="everyday-intro">
           <div><h1>Home</h1><p>${escapeHtml(state.data.company.name)}</p></div>
-          <button class="ghost-btn" type="button" data-action="toggle-detailed-command">Command Center</button>
+          ${canAccessView("Command") ? '<button class="ghost-btn" type="button" data-action="toggle-detailed-command">Command Center</button>' : ""}
         </header>
         <div class="everyday-cards">
           ${destinations.map(([view, description]) => `
@@ -151394,7 +151405,7 @@ const state = {
     }
 
     if (action === "go-home") {
-      openView("Command", { deferRender: true });
+      openView(connectedWorkspace && !canAccessView("Command") ? "Home" : "Command", { deferRender: true });
       return;
     }
 

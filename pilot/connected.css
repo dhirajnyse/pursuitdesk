@@ -96,3 +96,5 @@ body { padding-bottom: 58px; }
   min-width: 0;
   overflow: visible;
 }
+.pilot-user-home { width: min(100%, 350px); }
+.pilot-user-home .everyday-cards { grid-template-columns: minmax(0, 1fr); }
