@@ -14770,6 +14770,11 @@ const state = {
       }
       return true;
     }
+    if (connectedWorkspace && state.view === "Intake") {
+      state.intakeEditorOpen = false;
+      state.intakeEditId = null;
+      state.intakeFormBaseline = undefined;
+    }
     state.view = cleanView;
     rememberRoomView(state.view);
     state.roomsOpen = false;
@@ -150413,6 +150418,12 @@ const state = {
     return recordFormChanges(form, record).length > 0;
   }
 
+  function intakeFormHasEdits() {
+    const form = app.querySelector("#intakeForm");
+    return Boolean(connectedWorkspace && form && state.intakeFormBaseline !== undefined
+      && JSON.stringify([...new FormData(form)]) !== state.intakeFormBaseline);
+  }
+
   function recordFormChanges(form, record) {
     return [...new FormData(form)].filter(([field, value]) => {
       const saved = String(record[field] ?? "");
@@ -151274,14 +151285,23 @@ const state = {
   document.addEventListener("click", (event) => {
     if (!connectedWorkspace) return;
     const trigger = event.target.closest("[data-action], [data-view], [data-density], [data-tracker-mode], [data-quick-status]");
-    if (!trigger || !recordFormHasEdits()) return;
-    if (window.confirm("Discard your unsaved record edits?")) return;
+    if (!trigger) return;
+    const item = recordFormHasEdits() ? "record" : intakeFormHasEdits() ? "request" : "";
+    if (!item) return;
+    if (window.confirm(`Discard your unsaved ${item} edits?`)) {
+      if (item === "request") {
+        state.intakeEditorOpen = false;
+        state.intakeEditId = null;
+        state.intakeFormBaseline = undefined;
+      }
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
 
   window.addEventListener("beforeunload", (event) => {
-    if (!recordFormHasEdits()) return;
+    if (!recordFormHasEdits() && !intakeFormHasEdits()) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -158590,6 +158610,7 @@ const state = {
           if (input.name && Object.hasOwn(request, input.name)) input.value = request[input.name];
         }
       }
+      state.intakeFormBaseline = form ? JSON.stringify([...new FormData(form)]) : undefined;
       form?.elements.namedItem("title")?.focus();
       return;
     }
