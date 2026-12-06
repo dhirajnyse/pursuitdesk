@@ -148868,12 +148868,18 @@ const state = {
         </aside>` : ""}
 
         <section class="workbench">
+          ${everyday && isTenderSection() ? `
+            <div class="mode-toggle tender-type-tabs" role="group" aria-label="Show tenders or EOIs">
+              ${[["All", "All"], ["Tender", "Tenders"], ["EOI", "EOIs"]].map(([type, label]) =>
+                `<button type="button" data-action="set-tender-type" data-type="${type}" aria-pressed="${state.filters.type === type}">${label}</button>`
+              ).join("")}
+            </div>` : ""}
           <section class="toolbar" aria-label="Tracker controls">
             <div class="toolbar-filters">
               <input class="filter-input" type="search" aria-label="Search records" placeholder="Search records" value="${escapeHtml(state.filters.search)}" data-filter="search">
               ${renderSelect("status", ["All", ...statuses], state.filters.status, "filter-select")}
               ${advanced ? `
-              ${renderSelect("type", typeOptions, typeOptions.includes(state.filters.type) ? state.filters.type : "All", "filter-select")}
+              ${everyday && isTenderSection() ? "" : renderSelect("type", typeOptions, typeOptions.includes(state.filters.type) ? state.filters.type : "All", "filter-select")}
               ${renderSelect("category", ["All", ...categories], state.filters.category, "filter-select")}
               ${renderSelect("lane", LANE_OPTIONS, state.filters.lane || "All lanes", "filter-select lane-select")}
               ` : ""}
@@ -148903,7 +148909,7 @@ const state = {
                   .join("")}
               </div>` : ""}
               ${!everyday || !state.detailCollapsed ? `<button class="ghost-btn" type="button" data-action="toggle-detail">${state.detailCollapsed ? "Show detail" : "Close details"}</button>` : ""}
-              ${!everyday || canEdit() ? `<button class="secondary-btn" type="button" data-action="add" ${canEdit() ? "" : "disabled"}>${everyday ? (isProjectSection() ? "New project" : "New tender") : "New"}</button>` : ""}
+              ${!everyday || canEdit() ? `<button class="secondary-btn" type="button" data-action="add" ${canEdit() ? "" : "disabled"}>${everyday ? (isProjectSection() ? "New project" : state.filters.type === "EOI" ? "New EOI" : "New tender") : "New"}</button>` : ""}
               <button class="ghost-btn" type="button" data-action="export">${everyday ? "Export CSV" : "Export"}</button>
             </div>
           </section>
@@ -150378,6 +150384,7 @@ const state = {
               ${record.sourceSheet ? `<p>Source: ${escapeHtml(record.sourceSheet)}</p>` : ""}
             </details>
             ${editable ? '<button class="secondary-btn" type="submit">Save details</button>' : ""}
+            ${editable && record.type === "EOI" ? '<button class="ghost-btn" type="submit" value="promote-eoi">Convert to tender</button>' : ""}
           </form>
         </div>
       </aside>`;
@@ -151274,6 +151281,10 @@ const state = {
       if (!record) return;
       for (const [key, value] of recordFormChanges(form, record)) {
         if (key !== "valueText" || userHasCommercialAccess(state.user)) updateRecord(record.id, key, value);
+      }
+      if (event.submitter?.value === "promote-eoi" && record.type === "EOI") {
+        updateRecord(record.id, "type", "Tender");
+        if (state.filters.type === "EOI") state.filters.type = "Tender";
       }
       render();
       app.querySelector('#everydayRecordForm button[type="submit"]')?.focus();
@@ -158623,9 +158634,21 @@ const state = {
     if (action === "reset") resetDemo();
     if (action === "toggle-tracker-tools" && connectedWorkspace) {
       state.showTrackerTools = !state.showTrackerTools;
-      if (!state.showTrackerTools) Object.assign(state.filters, { type: "All", category: "All", lane: "All lanes" });
+      if (!state.showTrackerTools) Object.assign(state.filters, {
+        type: isTenderSection() ? state.filters.type : "All", category: "All", lane: "All lanes",
+      });
       render();
       app.querySelector('[data-action="toggle-tracker-tools"]')?.focus();
+      return;
+    }
+    if (action === "set-tender-type" && connectedWorkspace && isTenderSection()) {
+      const type = button.dataset.type;
+      if (!["All", "Tender", "EOI"].includes(type)) return;
+      state.filters.type = type;
+      state.selectedId = null;
+      state.detailCollapsed = true;
+      render();
+      app.querySelector('[data-action="set-tender-type"][aria-pressed="true"]')?.focus();
       return;
     }
     if (action === "add") {

@@ -101,3 +101,5 @@ body { padding-bottom: 58px; }
 .home-pipeline-value dl { display: grid; gap: 10px; margin: 12px 0; }
 .home-pipeline-value dt { color: #4b625c; }
 .home-pipeline-value dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.tender-type-tabs { align-self: start; margin-bottom: 8px; }
+.tender-type-tabs [aria-pressed="true"] { background: #0b695b; color: #fff; }
