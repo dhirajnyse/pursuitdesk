@@ -14117,6 +14117,41 @@ const state = {
   if (initialUser) {
     const routeView = routeViewForUser(window.location.hash, initialUser);
     state.view = routeView || preferredStartView(initialUser, state.roomMemory) || "Command";
+    restoreTrackerView();
+  }
+
+  function trackerViewStorageKey() {
+    if (!connectedWorkspace || !state.user || !["Tenders", "Projects"].includes(state.view)) return "";
+    return `pursuitDesk:tracker-view:v1:${state.user.companyId}:${state.user.id}:${state.view}`;
+  }
+
+  function rememberTrackerView() {
+    const key = trackerViewStorageKey();
+    if (!key) return;
+    const { type, status } = state.filters;
+    try {
+      localStorage.setItem(key, JSON.stringify({ type, status, mode: state.trackerMode, density: state.tableDensity }));
+    } catch {}
+  }
+
+  function restoreTrackerView(reset = false) {
+    const key = trackerViewStorageKey();
+    if (!key) return;
+    let saved = {};
+    try {
+      if (reset) localStorage.removeItem(key);
+      else saved = JSON.parse(localStorage.getItem(key) || "{}") || {};
+    } catch {}
+    const types = state.view === "Tenders" ? ["Tender", "EOI"] : ["Project"];
+    const validStatus = STATUS_OPTIONS.includes(saved.status)
+      || companyRecords().some((record) => record.status === saved.status);
+    Object.assign(state.filters, {
+      type: types.includes(saved.type) ? saved.type : "All",
+      status: validStatus ? saved.status : "All",
+      search: "", category: "All", lane: "All lanes",
+    });
+    state.trackerMode = ["Board", "Timeline"].includes(saved.mode) ? saved.mode : "Sheet";
+    state.tableDensity = saved.density === "Compact" ? "Compact" : "Comfortable";
   }
 
   function clone(value) {
@@ -14786,6 +14821,7 @@ const state = {
     if (state.view === "Project Insights") state.insightLens = "Projects";
     const typeOptions = isProjectSection() ? ["All", "Project"] : ["All", "EOI", "Tender"];
     if (!typeOptions.includes(state.filters.type)) state.filters.type = "All";
+    restoreTrackerView();
     state.selectedId = null;
     if (options.syncRoute !== false) syncViewRoute(state.view);
     if (options.deferRender) scheduleViewRender();
@@ -148916,6 +148952,7 @@ const state = {
               ${renderSelect("lane", LANE_OPTIONS, state.filters.lane || "All lanes", "filter-select lane-select")}
               ` : ""}
               ${everyday ? `<button class="ghost-btn" type="button" data-action="toggle-tracker-tools" aria-expanded="${Boolean(advanced)}">${advanced ? "Fewer options" : "More options"}</button>` : ""}
+              ${everyday && advanced ? '<button class="ghost-btn" type="button" data-action="reset-tracker-view">Reset view</button>' : ""}
             </div>
             <div class="toolbar-actions">
               <div class="mode-toggle" role="group" aria-label="Tracker view">
@@ -151473,6 +151510,7 @@ const state = {
 
     if (button.dataset.quickStatus) {
       state.filters.status = state.filters.status === button.dataset.quickStatus ? "All" : button.dataset.quickStatus;
+      rememberTrackerView();
       state.selectedId = null;
       render();
       return;
@@ -151519,12 +151557,14 @@ const state = {
 
     if (button.dataset.density) {
       state.tableDensity = button.dataset.density;
+      rememberTrackerView();
       render();
       return;
     }
 
     if (button.dataset.trackerMode) {
       state.trackerMode = button.dataset.trackerMode;
+      rememberTrackerView();
       render();
       return;
     }
@@ -158762,11 +158802,19 @@ const state = {
       const type = button.dataset.type;
       if (!["All", "Tender", "EOI"].includes(type)) return;
       state.filters.type = type;
+      rememberTrackerView();
       state.newRecordDraft = null;
       state.selectedId = null;
       state.detailCollapsed = true;
       render();
       app.querySelector('[data-action="set-tender-type"][aria-pressed="true"]')?.focus();
+      return;
+    }
+    if (action === "reset-tracker-view" && connectedWorkspace) {
+      restoreTrackerView(true);
+      state.selectedId = null;
+      render();
+      app.querySelector('[data-action="reset-tracker-view"]')?.focus();
       return;
     }
     if (action === "add") {
@@ -158825,6 +158873,7 @@ const state = {
       const destination = record.type === "Project" ? "Projects" : "Tenders";
       if (!canAccessView(destination)) return;
       openView(destination);
+      Object.assign(state.filters, { type: "All", status: "All", search: "", category: "All", lane: "All lanes" });
       state.selectedId = record.id;
       state.detailCollapsed = false;
       render();
@@ -158937,6 +158986,7 @@ const state = {
         return;
       }
       state.filters[filter] = event.target.value;
+      if (filter === "status" || filter === "type") rememberTrackerView();
       state.selectedId = null;
       render();
       return;
