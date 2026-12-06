@@ -70,3 +70,15 @@ npm run pilot:verify-backup -- --file 'C:\private-backups\pursuitdesk-rehearsal.
 To rehearse restoring, create an empty data directory, copy the verified backup into it as `pursuitdesk.sqlite`, and start the pilot with `PILOT_DATA_DIR` pointing at that directory and an unused port. Keep the original instance available while testing the restored copy.
 
 With `PILOT_DATA_DIR` pointing to the restored directory, run `node pilot/cli.mjs revoke-sessions --confirm` before opening the restored instance to users. This requires everyone to sign in again.
+
+## First team release
+
+| Gate | Evidence to record |
+| --- | --- |
+| Hosted workspace | HTTPS sign-in works from a teammate's device. The Compose health check reports healthy. |
+| Access | Editor can save, Viewer can read, and users without commercial access cannot see amounts. |
+| Daily work | A pilot user can enter an EOI, convert it to a tender, update its owner and due date, and find it in Reports. |
+| Recovery | A restart preserves records. A backup stored separately from the host restores into a test instance, where an operator can sign in and find a known record. |
+| Pilot review | The pilot owner reviews unresolved issues and confirms the team can keep statuses, deadlines, and owners current. |
+
+Ask testers for the screen, action, expected result, actual result, and whether it stopped their work. Prioritize issues that block saving, expose the wrong data, or cause lost work.
