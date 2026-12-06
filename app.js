@@ -125842,6 +125842,7 @@ const state = {
       ["open", "Open work", records],
       ["overdue", "Overdue", records.filter(({ days }) => days !== null && days < 0)],
       ["unassigned", "No owner", records.filter(({ record }) => !String(record.owner || "").trim())],
+      ["no-date", "No due date", records.filter(({ days }) => days === null)],
     ];
     const [key, label, rows] = groups.find(([id]) => id === state.reportSummaryFilter) || groups[0];
     const limit = state.reportSummaryLimit || 20;
@@ -150399,6 +150400,7 @@ const state = {
           <form id="everydayRecordForm" data-id="${escapeHtml(record.id)}">
             ${field("Title", "title")}
             <div class="everyday-field-pair">${field("Reference", "reference")}${field("Client", "client")}</div>
+            ${editable ? `<p class="reference-warning" aria-live="polite">${duplicateReferenceMessage(record.id, record.reference)}</p>` : ""}
             <div class="everyday-field-pair">
               <label><span>Status</span><select name="status" ${editable ? "" : "disabled"}>${options.map((status) =>
                 `<option value="${escapeHtml(status)}" ${status === record.status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
@@ -150420,6 +150422,14 @@ const state = {
           </form>
         </div>
       </aside>`;
+  }
+
+  function duplicateReferenceMessage(id, value) {
+    const referenceKey = (text) => String(text || "").trim().normalize("NFKC").toLowerCase();
+    const key = referenceKey(value);
+    return key && companyRecords().some((record) => record.id !== id && referenceKey(record.reference) === key)
+      ? "This reference is already in use. Check whether this is a separate record."
+      : "";
   }
 
   function recordFormHasEdits() {
@@ -158813,6 +158823,11 @@ const state = {
   });
 
   document.addEventListener("input", (event) => {
+    if (connectedWorkspace && event.target.matches('#everydayRecordForm [name="reference"]')) {
+      const form = event.target.form;
+      const warning = form.querySelector(".reference-warning");
+      if (warning) warning.textContent = duplicateReferenceMessage(form.dataset.id, event.target.value);
+    }
     const filter = event.target.dataset.filter;
     if (event.target.dataset.pricing === "seats") {
       state.pricingSeats = Number(event.target.value) || 10;

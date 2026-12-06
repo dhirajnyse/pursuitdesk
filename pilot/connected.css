@@ -116,3 +116,5 @@ body { padding-bottom: 58px; }
 .workspace-account-panel button:hover, .workspace-account-panel button:focus-visible { background: #edf8f3; }
 .home-work-tabs { margin-bottom: 10px; }
 .home-work-tabs [aria-pressed="true"] { background: #0b695b; color: #fff; }
+.reference-warning { margin: 0; color: #714711; font-size: 0.9em; }
+.reference-warning:empty { display: none; }
