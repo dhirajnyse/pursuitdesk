@@ -149,3 +149,6 @@ body { padding-bottom: 58px; }
 .tracker-sort-heading:hover { text-decoration: underline; }
 .tracker-results-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px; }
 .tracker-results-bar > span { color: #4b625c; font-size: .9rem; }
+.everyday-search h2 { margin: 0; font-size: 1.2rem; }
+.everyday-search .quick-search-results h3 { margin: 12px 0 5px; font-size: .9rem; }
+.everyday-search .quick-room-result > span:nth-child(2) { display: none; }

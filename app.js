@@ -104764,7 +104764,7 @@ const state = {
       const connectedGates = [
         ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
         ["Editor access", "Verified locally", "A separate pilot Editor signed in with access to Intake, Tenders, Projects, and Reports.", "green"],
-        ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show how many records match and can be cleared together.", "green"],
+        ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
         ["Shared staging", "Pending", "Choose a private HTTPS address, then verify sign-in, permissions, persistence after restart, and recovery on that host.", "amber"],
@@ -149973,7 +149973,9 @@ const state = {
 
   function quickSearchResults() {
     const query = normalize(state.quickSearch);
-    const records = isTenderSection() || isProjectSection() ? sectionRecords() : companyRecords();
+    const records = connectedWorkspace
+      ? companyRecords().filter((record) => canAccessView(record.type === "Project" ? "Projects" : "Tenders"))
+      : isTenderSection() || isProjectSection() ? sectionRecords() : companyRecords();
     const source = query
       ? records.filter((record) =>
           [
@@ -150064,6 +150066,13 @@ const state = {
 
   function openQuickSearchFirstResult() {
     if (!state.quickSearchOpen) return false;
+    if (connectedWorkspace && normalize(state.quickSearch)) {
+      const match = quickSearchResults()[0];
+      if (match) {
+        openSearchResult(match.id);
+        return true;
+      }
+    }
     const rooms = quickRoomResults();
     const recentRooms = quickRecentRoomResults(rooms);
     const firstRoom = rooms[0] || recentRooms[0];
@@ -150100,6 +150109,20 @@ const state = {
     const roomResults = quickRoomResults();
     const recentRoomResults = quickRecentRoomResults(roomResults);
     const recordResults = quickSearchResults();
+    if (connectedWorkspace) return `
+      <div class="quick-search-backdrop">
+        <section class="quick-search-panel everyday-search" role="dialog" aria-modal="true" aria-labelledby="quickSearchTitle">
+          <div class="quick-search-head"><h2 id="quickSearchTitle">Find a record or tool</h2>
+            <button class="mini-btn" type="button" data-action="close-quick-search">Close</button>
+          </div>
+          <input class="quick-search-input" type="search" aria-label="Search records and tools" placeholder="Search by title, reference, client, or tool" value="${escapeHtml(state.quickSearch)}" data-quick-search-input autocomplete="off">
+          <div class="quick-search-results">
+            ${recordResults.length ? `<h3>Records</h3>${recordResults.map(renderQuickSearchResult).join("")}` : ""}
+            ${roomResults.length ? `<h3>Tools</h3>${roomResults.map(renderQuickRoomResult).join("")}` : ""}
+            ${!recordResults.length && !roomResults.length ? '<div class="empty-state compact">No matching records or tools.</div>' : ""}
+          </div>
+        </section>
+      </div>`;
     return `
       <div class="quick-search-backdrop">
         <section class="quick-search-panel" role="dialog" aria-modal="true" aria-labelledby="quickSearchTitle">
@@ -150191,10 +150214,13 @@ const state = {
 
   function focusQuickSearch() {
     if (!state.quickSearchOpen) return;
+    const caret = state.quickSearchCaret;
+    state.quickSearchCaret = null;
     requestAnimationFrame(() => {
       const input = document.querySelector("[data-quick-search-input]");
       input?.focus();
-      input?.select();
+      if (connectedWorkspace && caret != null) input?.setSelectionRange(caret, caret);
+      else input?.select();
     });
   }
 
@@ -151418,6 +151444,7 @@ const state = {
   function openSearchResult(id) {
     const record = state.data.records.find((item) => item.id === id);
     if (!record) return;
+    if (connectedWorkspace && !canAccessView(record.type === "Project" ? "Projects" : "Tenders")) return;
     state.quickSearchOpen = false;
     state.quickSearch = "";
     state.view = record.type === "Project" ? "Projects" : "Tenders";
@@ -151427,6 +151454,10 @@ const state = {
     state.filters.category = "All";
     state.filters.lane = "All lanes";
     state.selectedId = id;
+    if (connectedWorkspace) {
+      state.newRecordDraft = null;
+      state.detailCollapsed = false;
+    }
     syncViewRoute(state.view);
     render();
     requestAnimationFrame(() => document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" }));
@@ -159074,6 +159105,7 @@ const state = {
       updateRecord(event.target.dataset.id, event.target.dataset.field, event.target.value);
     }
     if (event.target.matches("[data-quick-search-input]")) {
+      if (connectedWorkspace) state.quickSearchCaret = event.target.selectionStart;
       state.quickSearch = event.target.value;
       renderShell();
       return;
