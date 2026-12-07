@@ -28,7 +28,7 @@ On Windows the default database location is `%LOCALAPPDATA%\PursuitDesk\Pilot`. 
 ## Rehearse the workflow
 
 1. Sign in as administrator and import a sample with one valid row and one duplicate in Import Studio. Confirm the preview identifies the rejected row and that committing imports only the valid row.
-2. Have the editor sign in from a separate browser profile. Follow the same record from EOI to Tender to Project, update its status and owner, and check that the admin sees the new state after refreshing. Use Refresh in the connection bar to load other users' saved changes.
+2. Have the editor sign in from a separate browser profile. Follow the same record from EOI to Tender, update its status and owner, and check that the admin sees the new state after refreshing. Use Account → Refresh workspace to load other users' saved changes.
 3. Have the viewer verify the same register, with editing unavailable. Export the CSV and check the report totals against the register.
 4. Remove the viewer's access in Membership and check that the existing viewer session loses access. Change a password using the connection bar, then verify old sessions are ended.
 5. Back up the database, open the copy in a separate test instance, and verify that the register and account roles match. Use a separate staging directory for this drill.

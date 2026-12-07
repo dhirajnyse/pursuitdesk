@@ -424,7 +424,9 @@ function updateIntake(actor, stores, records, change, tenderOnly) {
     }
     if (request.status === 'Approved') {
       const record = recordInScope(actor, records, idValue(request.convertedRecordId));
-      if (record.type !== request.type) fail(400, 'An intake request must link to a record of the same type.');
+      if (record.type !== request.type && !(request.type === 'EOI' && record.type === 'Tender')) {
+        fail(400, 'An intake request must link to a matching record.');
+      }
       if (prior?.status !== 'Approved' || prior.convertedRecordId !== request.convertedRecordId) {
         request.approvedAt = new Date().toISOString();
         request.approvedBy = actor.name;

@@ -16970,7 +16970,7 @@ const state = {
         : state.view === "Contracts"
           ? "Commercial control for agreement numbers, awards, handovers, missing documents, contract value, and renewal watch."
         : state.view === "Documents"
-          ? "Evidence control for source workbooks, sheet coverage, agreement and LOA proof, tender packs, project files, and missing document signals."
+          ? (tenderOnly ? "Check source records, tender packs, and agreement or award evidence." : "Evidence control for source workbooks, sheet coverage, agreement and LOA proof, tender packs, project files, and missing document signals.")
         : state.view === "Reminders"
           ? "Generated follow-up priorities for overdue records, near dates, missing information, high-value work, and negotiation movement."
         : state.view === "Closeout"
@@ -105019,6 +105019,7 @@ const state = {
     if (connectedWorkspace) {
       const connectedGates = [
         ["Local staging", "Ready", tenderOnly ? "Local staging is focused on EOIs and tenders. Project features are paused." : "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
+        ...(tenderOnly ? [["Tender and EOI release check", "Verified locally", "Intake → EOI → Tender → Reports and CSV passed on mobile. The conversion kept one record and preserved its reference and amount.", "green"]] : []),
         ["People and access", "Verified locally", "Admins can add users and save several section permissions together. A separate pilot Editor can sign in and use the assigned sections.", "green"],
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
@@ -105027,7 +105028,7 @@ const state = {
         ["Evidence and closeout", "Verified locally", "Documents, Contracts, and Closeout show gaps and link to the tracker. Authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Navigation sweep", "Verified locally", "All 27 workspace sections opened at desktop and mobile widths without browser errors.", "green"],
-        ["Value overview", "Verified locally", "Forecast shows recorded amounts by stage and currency. Tender and Project Insights show the records behind each status.", "green"],
+        ["Value overview", "Verified locally", tenderOnly ? "Forecast separates open and awarded tender values by currency. Tender Insights shows records by status." : "Forecast shows recorded amounts by stage and currency. Tender and Project Insights show the records behind each status.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
       ];
@@ -105040,7 +105041,7 @@ const state = {
         <section class="build-launch-roadmap" aria-label="Connected workspace build status">
           <div class="build-launch-roadmap-hero">
             <div>
-              <h3>Ready for a local pilot</h3>
+              <h3>${tenderOnly ? "Tender and EOI release candidate" : "Ready for a local pilot"}</h3>
               <p>Run the first walkthrough on this PC. Teammates will need a shared private address to work from their own devices.</p>
             </div>
           </div>
@@ -126263,7 +126264,7 @@ const state = {
     const summary = [
       `${records.length} records are tracked across ${tenderRecords.length} tender-side items and ${projectRecords.length} project-side items.`,
       `${openRecords.length} records remain open, with ${reminders.overdue} overdue follow-ups and ${reminders.missingData} missing-data reminders.`,
-      `${formatCompactMoney(sumAmounts(records))} is captured in the current workspace value field across tenders and projects.`,
+      `${formatCompactMoney(sumAmounts(records))} is captured across ${tenderOnly ? "EOIs and tenders" : "tenders and projects"}.`,
       topClient
         ? `${topClient.label} is the largest relationship cluster with ${topClient.records.length} records, ${topClient.openCount} open items, and ${formatCompactMoney(topClient.totalValue)} captured value.`
         : "Client concentration will appear once records are imported.",
@@ -126291,7 +126292,7 @@ const state = {
         {
           label: "Executive summary",
           value: `${openRecords.length} open`,
-          note: `${records.length} total records across tenders and projects.`,
+          note: `${records.length} total records across ${tenderOnly ? "EOIs and tenders" : "tenders and projects"}.`,
           tone: "teal",
         },
         {
@@ -139315,7 +139316,7 @@ const state = {
         <section class="pilot-pitch-hero">
           <div>
             <span class="panel-label">Buyer one-pager</span>
-            <h2 id="pilotPitchTitle">Move tender and project tracking out of messy Excel in 30 days.</h2>
+            <h2 id="pilotPitchTitle">${tenderOnly ? "Track EOIs and tenders in one workspace." : "Move tender and project tracking out of messy Excel in 30 days."}</h2>
             <p>PursuitDesk gives teams a controlled online workspace for live tenders, active projects, reminders, reports, and role-based access without forcing them into a heavy enterprise system on day one.</p>
             <div class="pilot-pitch-actions">
               <button class="secondary-btn" type="button" data-view="Membership">Open pricing</button>

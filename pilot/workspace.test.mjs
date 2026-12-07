@@ -174,4 +174,9 @@ test('full workspace keeps original data and access rules while sharing records 
     assert.throws(() => saveWorkspace(db, actor, { revision: scoped.revision, changes }, scope), { status: 403 });
   }
   assert.ok(readWorkspace(db, actor).data.records.some((record) => record.id === 'PRJ-0001'));
+  await patch(admin, scoped.revision, {
+    records: { upsert: [{ id: 'T-from-eoi', type: 'Tender', category: 'Operations' }] },
+    intakeRequests: { upsert: [{ id: 'REQ-EOI', type: 'EOI', status: 'Approved', convertedRecordId: 'T-from-eoi' }] },
+  });
+  assert.equal((await snapshot(admin)).data.intakeRequests.find((item) => item.id === 'REQ-EOI').convertedRecordId, 'T-from-eoi');
 });
