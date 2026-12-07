@@ -17944,9 +17944,8 @@ const state = {
     };
   }
 
-  function previewImportText() {
-    const input = document.getElementById("importCsvText");
-    state.importText = input ? input.value : state.importText;
+  function previewImportText(text = document.getElementById("importCsvText")?.value ?? state.importText) {
+    state.importText = text;
     state.importPreview = buildImportPreview(state.importText);
     const preview = state.importPreview;
     state.importMessage = preview.errors.length
@@ -18007,7 +18006,12 @@ const state = {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      state.importText = String(reader.result || "");
+      const text = String(reader.result || "");
+      if (connectedWorkspace && tenderOnly) {
+        previewImportText(text);
+        return;
+      }
+      state.importText = text;
       state.importPreview = null;
       state.importMessage = `${file.name} loaded. Preview it before committing.`;
       render();
@@ -119377,10 +119381,10 @@ const state = {
     return `
       <section class="everyday-intake everyday-import">
         <article class="info-panel import-entry-panel">
-          <div class="info-head"><h2>Import records</h2>
+          <div class="info-head"><h2>${tenderOnly ? "Import Tenders &amp; EOIs" : "Import records"}</h2>
             <button class="ghost-btn" type="button" data-action="toggle-import-analysis">Data checks</button>
           </div>
-          <p>${tenderOnly ? "Use one CSV for EOIs and tenders. Set the type to EOI or RFT (Tender) on each row, then preview before importing." : "Upload a CSV or paste rows copied from Excel. Preview the rows before importing."}</p>
+          <p>${tenderOnly ? "Upload a CSV to preview it, or paste rows from Excel and choose Preview rows. Use EOI or RFT (Tender) in the type column." : "Upload a CSV or paste rows copied from Excel. Preview the rows before importing."}</p>
           <div class="import-actions">
             <label class="ghost-btn import-file-button">Upload CSV<input type="file" aria-label="Upload CSV" accept=".csv,.txt,.tsv" data-import-file></label>
             <button class="ghost-btn" type="button" data-action="download-import-template">Download template</button>
@@ -119428,6 +119432,8 @@ const state = {
         </article>
       `;
     }
+    const readyEois = tenderOnly ? preview.rows.filter(({ record, issues }) => record.type === "EOI" && !issues.length).length : 0;
+    const reviewCount = preview.rows.length - preview.validCount;
     return `
       <article class="info-panel import-preview-panel">
         <div class="info-head">
@@ -119435,7 +119441,7 @@ const state = {
             <span class="metric-label">Preview grid</span>
             <h3>Rows waiting for import</h3>
           </div>
-          <span>${preview.validCount} clean / ${preview.issueCount} issues</span>
+          <span>${tenderOnly ? `Ready to import · Tenders (${preview.validCount - readyEois}) · EOIs (${readyEois}) · Rows to review (${reviewCount})` : `${preview.validCount} clean / ${preview.issueCount} issues`}</span>
         </div>
         <div class="import-preview-wrap">
           <table class="import-preview-table">
@@ -149588,6 +149594,7 @@ const state = {
               </div>` : ""}
               ${!everyday || !state.detailCollapsed ? `<button class="ghost-btn" type="button" data-action="toggle-detail">${state.detailCollapsed ? "Show detail" : "Close details"}</button>` : ""}
               ${!everyday || canEdit() ? `<button class="secondary-btn" type="button" data-action="add" ${canEdit() ? "" : "disabled"}>${everyday ? (isProjectSection() ? "New project" : state.filters.type === "EOI" ? "New EOI" : "New tender") : "New"}</button>` : ""}
+              ${everyday && isTenderSection() && canEdit() && canAccessView("Import") ? '<button class="ghost-btn" type="button" data-view="Import">Import CSV</button>' : ""}
               <button class="ghost-btn" type="button" data-action="export">${everyday && isTenderSection() ? "Export Tenders &amp; EOIs" : everyday ? "Export CSV" : "Export"}</button>
             </div>
           </section>
