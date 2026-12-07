@@ -86445,7 +86445,7 @@ const state = {
         ${rows.length ? `<ul>${rows.slice(0, limit).map((record) => `
           <li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">
             <strong>${escapeHtml(record.title || record.reference || "Untitled record")}</strong>
-            <span>${escapeHtml(record.endDate || "No due date")}${record.endDate && record.endDate < todayKey ? " · Overdue" : ""}</span>
+            <span>${escapeHtml(formatDate(record.endDate) || "No due date")}${record.endDate && record.endDate < todayKey ? " · Overdue" : ""}</span>
           </button></li>`).join("")}</ul>` : `<p>${empty}</p>`}
         ${rows.length > limit ? `<button class="ghost-btn" type="button" data-action="home-work-more" data-mode="${key}">Show more records</button>` : ""}
         ${key === "deadlines" && canAccessView("Reminders") ? '<button class="ghost-btn" type="button" data-view="Reminders">Open reminders</button>' : ""}
