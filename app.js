@@ -126240,6 +126240,8 @@ const state = {
 
   function buildReportModel() {
     const records = companyRecords();
+    const eoiRecords = tenderOnly ? records.filter((record) => record.type === "EOI") : [];
+    const tendersOnly = tenderOnly ? records.filter((record) => record.type === "Tender") : [];
     const tenderRecords = sectionRecords("Tenders");
     const projectRecords = sectionRecords("Projects");
     const tenderMetrics = sectionMetrics(tenderRecords);
@@ -126262,7 +126264,8 @@ const state = {
       year: "numeric",
     });
     const summary = [
-      `${records.length} records are tracked across ${tenderRecords.length} tender-side items and ${projectRecords.length} project-side items.`,
+      tenderOnly ? `${eoiRecords.length} EOIs and ${tendersOnly.length} tenders are tracked.`
+        : `${records.length} records are tracked across ${tenderRecords.length} tender-side items and ${projectRecords.length} project-side items.`,
       `${openRecords.length} records remain open, with ${reminders.overdue} overdue follow-ups and ${reminders.missingData} missing-data reminders.`,
       `${formatCompactMoney(sumAmounts(records))} is captured across ${tenderOnly ? "EOIs and tenders" : "tenders and projects"}.`,
       topClient
@@ -126276,6 +126279,8 @@ const state = {
       projectRecords,
       tenderMetrics,
       projectMetrics,
+      eoiRecords,
+      tendersOnly,
       reminders,
       portfolio,
       totalRecords: records.length,
@@ -126317,7 +126322,8 @@ const state = {
       summary,
       checklist: [
         ["Pipeline", "Review active tenders, awards, and lost/cancelled records."],
-        ["Delivery", "Check ongoing projects, completed work, and due-watch pressure."],
+        tenderOnly ? ["EOIs", "Check which expressions of interest are ready to convert."]
+          : ["Delivery", "Check ongoing projects, completed work, and due-watch pressure."],
         ["Clients", "Confirm account concentration and relationship movement."],
         ["Actions", "Clear overdue, high-value, and missing-data follow-ups."],
         ["Next meeting", "Update owner, next date, and value before sharing the report."],
@@ -126370,7 +126376,7 @@ const state = {
             <div class="info-head">
               <div>
                 <span class="metric-label">Operating split</span>
-                <h3>Tenders and projects</h3>
+                <h3>${tenderOnly ? "EOIs and tenders" : "Tenders and projects"}</h3>
               </div>
             </div>
             ${renderReportSplit(report)}
@@ -126481,7 +126487,10 @@ const state = {
   }
 
   function renderReportSplit(report) {
-    const rows = [
+    const rows = tenderOnly ? [["EOIs", report.eoiRecords], ["Tenders", report.tendersOnly]].map(([label, records]) => {
+      const metrics = sectionMetrics(records);
+      return [label, metrics.total, metrics.open, metrics.closed, recordedTotalsByCurrency(records)];
+    }) : [
       ["Tenders", report.tenderMetrics.total, report.tenderMetrics.open, report.tenderMetrics.closed, formatCompactMoney(report.tenderMetrics.value)],
       ["Projects", report.projectMetrics.total, report.projectMetrics.open, report.projectMetrics.closed, formatCompactMoney(report.projectMetrics.value)],
     ];
