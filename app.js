@@ -19425,15 +19425,47 @@ const state = {
     `;
   }
 
+  function renderInsightStatusSummary(records, trackerView) {
+    const groups = new Map();
+    for (const record of records) {
+      const status = String(record.status || "").trim() || "No status";
+      if (!groups.has(status)) groups.set(status, []);
+      groups.get(status).push(record);
+    }
+    const stages = [...groups].sort(([a], [b]) =>
+      Number(isClosedRecord({ status: a })) - Number(isClosedRecord({ status: b })) || a.localeCompare(b));
+    return `
+      <section class="everyday-intake everyday-reports">
+        <div class="everyday-intro"><div><h2>Work by status</h2><p>Expand a status to see its records and recorded value.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-insight-details">Detailed insights</button>
+        </div>
+        ${stages.length ? stages.map(([status, rows]) => `
+          <details class="everyday-deadlines client-directory-account">
+            <summary><strong>${escapeHtml(status)}</strong> <span>${rows.length} ${rows.length === 1 ? "record" : "records"}</span></summary>
+            <p>${escapeHtml(recordedTotalsByCurrency(rows))}</p>
+            <ul>${rows.map((record) => {
+              const title = escapeHtml(record.title || record.reference || "Untitled record");
+              const details = `<span>${escapeHtml(record.owner || "Unassigned")} · ${escapeHtml(record.endDate ? formatDate(record.endDate) : "No due date")}</span>`;
+              return canAccessView(trackerView)
+                ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}"><strong>${title}</strong>${details}</button></li>`
+                : `<li class="report-readonly-row"><strong>${title}</strong>${details}</li>`;
+            }).join("")}</ul>
+          </details>`).join("") : `<div class="empty-state">No records in ${trackerView.toLowerCase()} yet.</div>`}
+      </section>`;
+  }
+
   function renderInsights() {
     const activeLens = state.view === "Project Insights" ? "Projects" : "Tendering";
     if (state.insightLens !== activeLens) state.insightLens = activeLens;
-    const model = insightModel(insightRecords());
     const isProjectLens = activeLens === "Projects";
     const areaTitle = isProjectLens ? "Project insight" : "Tenders insight";
     const trackerView = isProjectLens ? "Projects" : "Tenders";
+    const records = insightRecords();
+    if (connectedWorkspace && !state.showDetailedInsights) return renderInsightStatusSummary(records, trackerView);
+    const model = insightModel(records);
     return `
       <section class="insights-layout insights-clean">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-insight-details">Back to status summary</button>' : ""}
         ${renderInsightExecutiveRoom(model, isProjectLens, trackerView, areaTitle)}
 
         <div class="insight-kpis">
@@ -104922,7 +104954,7 @@ const state = {
         ["Follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders, Risk, and Weekly Review highlight overdue work and gaps in ownership or dates.", "green"],
         ["Evidence and closeout", "Verified locally", "Documents, Contracts, and Closeout show gaps and link to the tracker. Authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
-        ["Value overview", "Verified locally", "Forecast shows recorded amounts by stage and currency. Weighted estimates are available separately.", "green"],
+        ["Value overview", "Verified locally", "Forecast shows recorded amounts by stage and currency. Tender and Project Insights show the records behind each status.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
       ];
@@ -159624,6 +159656,11 @@ const state = {
     }
     if (action === "toggle-forecast-details" && connectedWorkspace) {
       state.showDetailedForecast = !state.showDetailedForecast;
+      render();
+      return;
+    }
+    if (action === "toggle-insight-details" && connectedWorkspace) {
+      state.showDetailedInsights = !state.showDetailedInsights;
       render();
       return;
     }
