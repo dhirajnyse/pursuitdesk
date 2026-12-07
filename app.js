@@ -86303,6 +86303,22 @@ const state = {
       signals,
     };
   }
+  function recordedAmount({ valueAmount }) {
+    return typeof valueAmount === "number" && Number.isFinite(valueAmount);
+  }
+
+  function recordedTotalsByCurrency(records) {
+    const byCurrency = new Map();
+    for (const record of records.filter(recordedAmount)) {
+      const currency = record.currency || state.data.company.currency || "AED";
+      byCurrency.set(currency, (byCurrency.get(currency) || 0) + record.valueAmount);
+    }
+    return byCurrency.size
+      ? [...byCurrency].map(([currency, total]) =>
+        `${currency} ${total.toLocaleString("en", { maximumFractionDigits: 2 })}`).join(" · ")
+      : "No values recorded";
+  }
+
   function renderHomePipelineValue(records) {
     const tenders = records.filter((record) => record.type === "Tender");
     const open = tenders.filter((record) => !isClosedRecord(record));
@@ -86310,25 +86326,13 @@ const state = {
       return `<section class="everyday-deadlines"><h2>Open tenders</h2><p>${open.length} records</p></section>`;
     }
     const awarded = tenders.filter((record) => record.status === "Awarded");
-    const hasValue = ({ valueAmount }) => typeof valueAmount === "number" && Number.isFinite(valueAmount);
-    const missing = [...open, ...awarded].filter((record) => !hasValue(record)).length;
-    const totals = (rows) => {
-      const byCurrency = new Map();
-      for (const record of rows.filter(hasValue)) {
-        const currency = record.currency || state.data.company.currency || "AED";
-        byCurrency.set(currency, (byCurrency.get(currency) || 0) + record.valueAmount);
-      }
-      return byCurrency.size
-        ? [...byCurrency].map(([currency, total]) =>
-          `${currency} ${total.toLocaleString("en", { maximumFractionDigits: 2 })}`).join(" · ")
-        : "No values recorded";
-    };
+    const missing = [...open, ...awarded].filter((record) => !recordedAmount(record)).length;
     return `
       <section class="everyday-deadlines home-pipeline-value">
         <h2>Pipeline value</h2>
         <dl>
-          <div><dt>Open tender value</dt><dd>${escapeHtml(totals(open))}</dd></div>
-          <div><dt>Awarded tender value</dt><dd>${escapeHtml(totals(awarded))}</dd></div>
+          <div><dt>Open tender value</dt><dd>${escapeHtml(recordedTotalsByCurrency(open))}</dd></div>
+          <div><dt>Awarded tender value</dt><dd>${escapeHtml(recordedTotalsByCurrency(awarded))}</dd></div>
         </dl>
         ${missing ? `<p>${missing} ${missing === 1 ? "tender needs a value" : "tenders need a value"}.</p>` : ""}
       </section>`;
@@ -104918,6 +104922,7 @@ const state = {
         ["Follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders, Risk, and Weekly Review highlight overdue work and gaps in ownership or dates.", "green"],
         ["Evidence and closeout", "Verified locally", "Documents, Contracts, and Closeout show gaps and link to the tracker. Authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
+        ["Value overview", "Verified locally", "Forecast shows recorded amounts by stage and currency. Weighted estimates are available separately.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
       ];
@@ -120215,10 +120220,39 @@ const state = {
     };
   }
 
+  function renderForecastSummary() {
+    const records = companyRecords();
+    const groups = [
+      ["Open tenders", records.filter((record) => record.type === "Tender" && !isClosedRecord(record))],
+      ["Awarded tenders", records.filter((record) => record.type === "Tender" && record.status === "Awarded")],
+      ["Open projects", records.filter((record) => record.type === "Project" && !isClosedRecord(record))],
+    ];
+    return `
+      <section class="everyday-intake everyday-reports">
+        <div class="everyday-intro"><div><h2>Value overview</h2><p>Recorded amounts by stage, shown separately by currency.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-forecast-details">Weighted forecast</button>
+        </div>
+        ${groups.map(([title, rows]) => `
+          <details class="everyday-deadlines client-directory-account">
+            <summary><strong>${title}</strong> <span>${rows.length} records · ${escapeHtml(recordedTotalsByCurrency(rows))}</span></summary>
+            ${rows.some((record) => !recordedAmount(record)) ? `<p>${rows.filter((record) => !recordedAmount(record)).length} without a value</p>` : ""}
+            ${rows.length ? `<ul>${rows.map((record) => {
+              const name = escapeHtml(record.title || record.reference || "Untitled record");
+              const summary = `<strong>${name}</strong><span>${escapeHtml(recordedAmount(record) ? recordedTotalsByCurrency([record]) : "No value")}</span>`;
+              return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+                ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+                : `<li class="report-readonly-row">${summary}</li>`;
+            }).join("")}</ul>` : "<p>No records in this group.</p>"}
+          </details>`).join("")}
+      </section>`;
+  }
+
   function renderForecastPage() {
+    if (connectedWorkspace && !state.showDetailedForecast) return renderForecastSummary();
     const model = buildForecastModel();
     return `
       <section class="forecast-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-forecast-details">Back to value overview</button>' : ""}
         <section class="forecast-console">
           <div>
             <span class="panel-label">Forecast room</span>
@@ -159586,6 +159620,11 @@ const state = {
       if (action === "more-closed-work") state.closedWorkLimit = (state.closedWorkLimit || 20) + 20;
       render();
       if (action === "filter-closed-work") app.querySelector('[data-action="filter-closed-work"][aria-pressed="true"]')?.focus();
+      return;
+    }
+    if (action === "toggle-forecast-details" && connectedWorkspace) {
+      state.showDetailedForecast = !state.showDetailedForecast;
+      render();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
