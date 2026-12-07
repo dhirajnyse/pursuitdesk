@@ -104916,7 +104916,7 @@ const state = {
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
         ["Follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders, Risk, and Weekly Review highlight overdue work and gaps in ownership or dates.", "green"],
-        ["Evidence and agreements", "Verified locally", "Documents and Contracts show gaps and link to the tracker, where authorized users can update agreement and award details.", "green"],
+        ["Evidence and closeout", "Verified locally", "Documents, Contracts, and Closeout show gaps and link to the tracker. Authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
@@ -121693,6 +121693,7 @@ const state = {
 
   function closeoutEvidenceGaps(record) {
     const gaps = [];
+    const commercial = !connectedWorkspace || userHasCommercialAccess(state.user);
     if (!record.reference) gaps.push("Reference");
     if (!record.client) gaps.push("Client");
     if (!record.title) gaps.push("Title");
@@ -121700,9 +121701,9 @@ const state = {
     if (!record.endDate) gaps.push("Close date");
     if (!record.category) gaps.push("Category");
     if (!record.sourceWorkbook || !record.sourceSheet) gaps.push("Source proof");
-    if ((record.status === "Awarded" || record.type === "Project") && !record.agreementNo) gaps.push("Agreement no");
-    if (record.status === "Awarded" && !isYes(record.loaReceived)) gaps.push("LOA proof");
-    if (record.status === "Completed" && !isYes(record.agreementReceived) && !record.agreementNo) gaps.push("Completion proof");
+    if (commercial && (record.status === "Awarded" || record.type === "Project") && !record.agreementNo) gaps.push("Agreement no");
+    if (commercial && record.status === "Awarded" && !isYes(record.loaReceived)) gaps.push("LOA proof");
+    if (commercial && record.status === "Completed" && !isYes(record.agreementReceived) && !record.agreementNo) gaps.push("Completion proof");
     if (["Cancelled", "Regret"].includes(record.status) && !(record.notes || (record.rounds || []).length)) gaps.push("Reason note");
     return gaps;
   }
@@ -123967,7 +123968,38 @@ const state = {
     };
   }
 
+  function renderClosedWork() {
+    const all = Boolean(state.showAllClosedWork);
+    const closed = companyRecords().filter(isClosedRecord).map((record) => ({ record, gaps: closeoutEvidenceGaps(record) }))
+      .sort((a, b) => (b.record.endDate || "").localeCompare(a.record.endDate || ""));
+    const gaps = closed.filter((item) => item.gaps.length);
+    const rows = all ? closed : gaps;
+    const limit = state.closedWorkLimit || 20;
+    return `
+      <section class="everyday-home everyday-reports">
+        <div class="everyday-intro"><div><h2>Closed work</h2><p>Check the handover details on completed, awarded, and stopped records.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-closeout-details">Archive details</button>
+        </div>
+        <div class="mode-toggle home-work-tabs" role="group" aria-label="Closed work filter">
+          <button type="button" data-action="filter-closed-work" data-group="gaps" aria-pressed="${!all}">Needs attention (${gaps.length})</button>
+          <button type="button" data-action="filter-closed-work" data-group="all" aria-pressed="${all}">All closed (${closed.length})</button>
+        </div>
+        <section class="everyday-deadlines"><h2>${all ? "All closed" : "Needs attention"}</h2>
+          ${rows.length ? `<ul>${rows.slice(0, limit).map(({ record, gaps: missing }) => {
+            const title = escapeHtml(record.title || record.reference || "Untitled record");
+            const details = escapeHtml([record.status, missing.length ? `Missing: ${missing.join(", ")}` : "No gaps flagged"].join(" · "));
+            const summary = `<strong>${title}</strong><span>${details}</span>`;
+            return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+              : `<li class="report-readonly-row">${summary}</li>`;
+          }).join("")}</ul>` : `<p>${all ? "No closed records yet." : "No closeout gaps flagged."}</p>`}
+          ${rows.length > limit ? '<button class="ghost-btn" type="button" data-action="more-closed-work">Show more records</button>' : ""}
+        </section>
+      </section>`;
+  }
+
   function renderCloseoutArchivePage() {
+    if (connectedWorkspace && !state.showCloseoutDetails) return renderClosedWork();
     const model = buildCloseoutArchiveModel();
     const exportPacket = buildCloseoutExportPacket(model);
     const lessons = buildCloseoutLessonsModel(model, exportPacket);
@@ -123984,6 +124016,7 @@ const state = {
     const downloadAuditEvidence = buildAttachmentDownloadAuditEvidencePack(model, attachmentRegister, permissionGate, retentionCalendar);
     return `
       <section class="closeout-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-closeout-details">Back to closed work</button>' : ""}
         <section class="closeout-console">
           <div>
             <span class="panel-label">Closeout control</span>
@@ -159542,6 +159575,17 @@ const state = {
       if (action === "toggle-weekly-review-details") state.showDetailedWeeklyReview = !state.showDetailedWeeklyReview;
       else state.weeklyAgendaLimit = (state.weeklyAgendaLimit || 6) + 6;
       render();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-closeout-details", "filter-closed-work", "more-closed-work"].includes(action)) {
+      if (action === "toggle-closeout-details") state.showCloseoutDetails = !state.showCloseoutDetails;
+      if (action === "filter-closed-work") {
+        state.showAllClosedWork = button.dataset.group === "all";
+        state.closedWorkLimit = 20;
+      }
+      if (action === "more-closed-work") state.closedWorkLimit = (state.closedWorkLimit || 20) + 20;
+      render();
+      if (action === "filter-closed-work") app.querySelector('[data-action="filter-closed-work"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
