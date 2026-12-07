@@ -86862,10 +86862,44 @@ const state = {
     `;
   }
 
+  function renderAutopilotActionQueue(model) {
+    const groups = [
+      ["Do now", "Overdue"],
+      ["Delegate", "Needs details"],
+      ["Decide", "Needs a decision"],
+      ["All", "All open work"],
+    ].map(([lane, label]) => [lane, label, lane === "All" ? model.signals : model.signals.filter((item) => item.lane === lane)]);
+    const [key, title, items] = groups.find(([lane]) => state.autopilotQueueLane === lane)
+      || groups.find(([, , rows]) => rows.length) || groups[0];
+    const limit = state.autopilotQueueLimit || 15;
+    return `
+      <section class="everyday-intake everyday-reports">
+        <div class="everyday-intro"><div><h2>Action queue</h2><p>Review the records that need attention and open them directly.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-autopilot-planning">Planning dashboard</button>
+        </div>
+        <div class="mode-toggle home-work-tabs" role="group" aria-label="Action queue filter">
+          ${groups.map(([lane, label, rows]) => `<button type="button" data-action="autopilot-queue-filter" data-lane="${lane}" aria-pressed="${lane === key}">${label} (${rows.length})</button>`).join("")}
+        </div>
+        <section class="everyday-deadlines">
+          <h2>${title}</h2>
+          ${items.length ? `<ul>${items.slice(0, limit).map(({ record, lane, missing, dueText }) => {
+            const issue = lane === "Delegate" ? `Missing: ${missing.join(", ")}` : lane === "Decide" ? "Confirm bid decision" : dueText;
+            const summary = `<strong>${escapeHtml(record.title || record.reference || "Untitled record")}</strong><span>${escapeHtml(record.owner || "Unassigned")} · ${escapeHtml(issue)}</span>`;
+            return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+              : `<li class="report-readonly-row">${summary}</li>`;
+          }).join("")}</ul>` : "<p>No open records in this group.</p>"}
+          ${items.length > limit ? '<button class="ghost-btn" type="button" data-action="more-autopilot-actions">Show more records</button>' : ""}
+        </section>
+      </section>`;
+  }
+
   function renderPursuitAutopilotPage() {
     const model = cachedRenderModel("pursuitAutopilot", () => buildPursuitAutopilotModel());
+    if (connectedWorkspace && !state.showAutopilotPlanning) return renderAutopilotActionQueue(model);
     return `
       <section class="autopilot-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-autopilot-planning">Back to action queue</button>' : ""}
         <section class="autopilot-console">
           <div>
             <span class="panel-label">v186 Pursuit Autopilot Brain</span>
@@ -104981,7 +105015,7 @@ const state = {
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
-        ["Follow-up", "Verified locally", "Calendar, Reminders, Risk, and Weekly Review surface deadlines and missing details. Advisor suggests a next action for each open record.", "green"],
+        ["Follow-up", "Verified locally", "Calendar, Reminders, Risk, and Weekly Review surface deadlines and missing details. Advisor suggests next actions, and Autopilot groups work that needs attention.", "green"],
         ["Evidence and closeout", "Verified locally", "Documents, Contracts, and Closeout show gaps and link to the tracker. Authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Navigation sweep", "Verified locally", "All 27 workspace sections opened at desktop and mobile widths without browser errors.", "green"],
@@ -159702,6 +159736,17 @@ const state = {
       if (action === "toggle-advisor-analysis") state.showAdvisorAnalysis = !state.showAdvisorAnalysis;
       else state.advisorActionLimit = (state.advisorActionLimit || 8) + 8;
       render();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-autopilot-planning", "autopilot-queue-filter", "more-autopilot-actions"].includes(action)) {
+      if (action === "toggle-autopilot-planning") state.showAutopilotPlanning = !state.showAutopilotPlanning;
+      if (action === "autopilot-queue-filter") {
+        state.autopilotQueueLane = button.dataset.lane;
+        state.autopilotQueueLimit = 15;
+      }
+      if (action === "more-autopilot-actions") state.autopilotQueueLimit = (state.autopilotQueueLimit || 15) + 15;
+      render();
+      if (action === "autopilot-queue-filter") app.querySelector('[data-action="autopilot-queue-filter"][aria-pressed="true"]')?.focus();
       return;
     }
     if (connectedWorkspace && ["toggle-detailed-reminders", "filter-reminders", "more-reminders"].includes(action)) {
