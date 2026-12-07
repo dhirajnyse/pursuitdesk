@@ -180,9 +180,4 @@ body { padding-bottom: 58px; }
 .governance-activity-row > span { color: #4b625c; font-size: .9rem; }
 .client-directory-account summary { cursor: pointer; }
 .client-directory-account summary span { color: #4b625c; margin-inline-start: 6px; }
-.home-followup-tabs { display: flex; gap: 8px; border-bottom: 1px solid #cbdad4; margin-bottom: 12px; }
-.home-followup-tabs button {
-  flex: 1; border: 0; border-bottom: 3px solid transparent; background: transparent;
-  color: #4b625c; font: inherit; font-weight: 650; cursor: pointer; padding: 9px 6px;
-}
-.home-followup-tabs button[aria-selected="true"] { border-color: #0b695b; background: #edf8f3; color: #16483e; }
+.home-followup li strong, .home-followup li span { min-width: 0; overflow-wrap: anywhere; }

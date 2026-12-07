@@ -86428,9 +86428,20 @@ const state = {
     const myWork = records.filter((record) => !closed.has(record.status) && owner(record.owner) === owner(state.user.name))
       .map((record) => ({ record, days: recordDueDays(record) }))
       .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
-    const showAssigned = Boolean(state.showAssignedHomeWork);
-    const followUpRows = showAssigned ? myWork.map(({ record }) => record) : due;
-    const limit = state.homeWorkLimit || 6;
+    const followUp = (key, label, rows, description, empty) => {
+      const limit = state.homeWorkLimits?.[key] || 6;
+      return `<section class="everyday-deadlines home-followup" aria-label="${label}">
+        <h2>${label}</h2>
+        <p>${description}</p>
+        ${rows.length ? `<ul>${rows.slice(0, limit).map((record) => `
+          <li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">
+            <strong>${escapeHtml(record.title || record.reference || "Untitled record")}</strong>
+            <span>${escapeHtml(record.endDate || "No due date")}${record.endDate && record.endDate < todayKey ? " · Overdue" : ""}</span>
+          </button></li>`).join("")}</ul>` : `<p>${empty}</p>`}
+        ${rows.length > limit ? `<button class="ghost-btn" type="button" data-action="home-work-more" data-mode="${key}">Show more records</button>` : ""}
+        ${key === "deadlines" && canAccessView("Reminders") ? '<button class="ghost-btn" type="button" data-view="Reminders">Open reminders</button>' : ""}
+      </section>`;
+    };
     return `
       <section class="everyday-home workspace-home ${state.view === "Home" ? "pilot-user-home" : ""}">
         <header class="everyday-intro">
@@ -86444,27 +86455,8 @@ const state = {
         </div>
         <div class="home-overview">
           ${canAccessView("Tenders") ? renderHomePipelineValue(records) : ""}
-          <section class="everyday-deadlines home-followup">
-          <div class="home-followup-tabs" role="tablist" aria-label="Follow-up">
-            <button id="home-deadlines-tab" type="button" role="tab" data-action="home-work-mode" data-mode="deadlines"
-              aria-selected="${!showAssigned}" aria-controls="home-deadlines-panel" tabindex="${showAssigned ? -1 : 0}">Deadlines</button>
-            <button id="home-assigned-tab" type="button" role="tab" data-action="home-work-mode" data-mode="assigned"
-              aria-selected="${showAssigned}" aria-controls="home-assigned-panel" tabindex="${showAssigned ? 0 : -1}">My work <span>(${myWork.length})</span></button>
-          </div>
-          <div role="tabpanel" id="home-${showAssigned ? "assigned" : "deadlines"}-panel"
-            aria-labelledby="home-${showAssigned ? "assigned" : "deadlines"}-tab" tabindex="0">
-          <p>${showAssigned ? "Open records assigned to you, earliest deadline first." : "Overdue and due in the next 14 days"}</p>
-          ${followUpRows.length ? `<ul>${followUpRows.slice(0, limit).map((record) => `
-            <li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">
-              <strong>${escapeHtml(record.title || record.reference || "Untitled record")}</strong>
-              <span>${escapeHtml(record.endDate || "No due date")}${record.endDate && record.endDate < todayKey ? " · Overdue" : ""}</span>
-            </button></li>`).join("")}</ul>` : `<p>${showAssigned ? "No open records assigned to you." : "No upcoming or overdue deadlines."}</p>`}
-          ${followUpRows.length > limit ? '<button class="ghost-btn" type="button" data-action="home-work-more">Show more records</button>' : ""}
-          ${canAccessView("Reminders") ? '<button class="ghost-btn" type="button" data-view="Reminders">Open reminders</button>' : ""}
-          </div>
-          <div role="tabpanel" id="home-${showAssigned ? "deadlines" : "assigned"}-panel"
-            aria-labelledby="home-${showAssigned ? "deadlines" : "assigned"}-tab" hidden></div>
-          </section>
+          ${followUp("deadlines", "Deadlines", due, "Overdue and due in the next 14 days.", "No upcoming or overdue deadlines.")}
+          ${followUp("assigned", "My work", myWork.map(({ record }) => record), `${myWork.length} open records assigned to you.`, "No open records assigned to you.")}
         </div>
       </section>`;
   }
@@ -159812,15 +159804,12 @@ const state = {
       render();
       return;
     }
-    if (connectedWorkspace && (action === "home-work-mode" || action === "home-work-more")) {
-      if (action === "home-work-mode") {
-        state.showAssignedHomeWork = button.dataset.mode === "assigned";
-        state.homeWorkLimit = 6;
-      } else {
-        state.homeWorkLimit = (state.homeWorkLimit || 6) + 6;
-      }
+    if (connectedWorkspace && action === "home-work-more") {
+      const mode = button.dataset.mode;
+      if (!["deadlines", "assigned"].includes(mode)) return;
+      state.homeWorkLimits ||= {};
+      state.homeWorkLimits[mode] = (state.homeWorkLimits[mode] || 6) + 6;
       render();
-      app.querySelector('.home-followup-tabs [aria-selected="true"]')?.focus();
       return;
     }
     if (action === "delete") deleteRecord(button.dataset.id);
@@ -159889,14 +159878,6 @@ const state = {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (connectedWorkspace && event.target.matches(".home-followup-tabs [role=tab]")
-      && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-      event.preventDefault();
-      const tabs = [...event.target.parentElement.querySelectorAll("[role=tab]")];
-      const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : 1 - tabs.indexOf(event.target);
-      tabs[index]?.click();
-      return;
-    }
     if (event.key === "Escape" && state.roomsOpen) {
       state.roomsOpen = false;
       render();
