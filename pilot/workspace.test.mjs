@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bootstrapCompany, createPilotServer, openDatabase } from './server.mjs';
+import { readWorkspace, saveWorkspace } from './workspace.mjs';
 
 test('full workspace keeps original data and access rules while sharing records with the pilot API', async (t) => {
   const db = openDatabase(':memory:');
@@ -159,4 +160,18 @@ test('full workspace keeps original data and access rules while sharing records 
   await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', type: 'Tender' }] } }, 400);
   await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', type: 'Tender', category: 'Operations' }] } });
   assert.equal((await snapshot(admin)).data.records.find((record) => record.id === 'T-new').category, 'Operations');
+  const actor = { id: first.user.id, company_id: first.company.id };
+  const scope = { tenderOnly: true };
+  const scoped = readWorkspace(db, actor, scope);
+  assert.equal(scoped.data.tenderOnly, true);
+  assert.ok(scoped.data.records.every((record) => record.type !== 'Project'));
+  for (const changes of [
+    { records: { upsert: [{ id: 'PRJ-new', type: 'Project', category: 'Operations' }] } },
+    { records: { remove: ['PRJ-0001'] } },
+    { records: { upsert: [{ id: 'PRJ-0001', type: 'Tender', category: 'Operations' }] } },
+    { intakeRequests: { upsert: [{ id: 'REQ-project', type: 'Project', status: 'Pending' }] } },
+  ]) {
+    assert.throws(() => saveWorkspace(db, actor, { revision: scoped.revision, changes }, scope), { status: 403 });
+  }
+  assert.ok(readWorkspace(db, actor).data.records.some((record) => record.id === 'PRJ-0001'));
 });

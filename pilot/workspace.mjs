@@ -117,6 +117,7 @@ function workspaceState(db, companyId) {
       intakeRequests: stored.intakeRequests ?? {}, bidDecisions: stored.bidDecisions ?? {},
       submissionReady: stored.submissionReady ?? {}, governanceReviews: stored.governanceReviews ?? {},
       commandMemory: stored.commandMemory ?? {},
+      tenderCommandMemory: stored.tenderCommandMemory ?? {},
       categories: stored.categories ?? null,
     },
   };
@@ -220,7 +221,7 @@ function readAudit(db, actor) {
   });
 }
 
-export function readWorkspace(db, principal) {
+export function readWorkspace(db, principal, { tenderOnly = false } = {}) {
   const actor = workspaceActor(db, principal);
   const { revision, stores } = workspaceState(db, actor.company_id);
   const company = db.prepare('SELECT id, name FROM companies WHERE id = ?').get(actor.company_id);
@@ -228,23 +229,26 @@ export function readWorkspace(db, principal) {
     SELECT id, company_id, name, email, role, active, access_json FROM users
     WHERE company_id = ? AND active = 1 ORDER BY email
   `).all(actor.company_id) : [actor];
-  const records = readRecords(db, actor.company_id)
-    .filter(({ type }) => canReadRecord(actor, type))
+  const allRecords = readRecords(db, actor.company_id);
+  const records = allRecords
+    .filter(({ type }) => (!tenderOnly || type !== 'Project') && canReadRecord(actor, type))
     .map((record) => actor.commercial ? record : { ...record, ...commercialFields });
   const visibleIds = new Set(records.map(({ id }) => id));
   const projected = (key) => actor.access.has(linkedStores[key])
     ? Object.fromEntries(Object.entries(stores[key]).filter(([id]) => visibleIds.has(id))) : {};
   const intakeRequests = actor.access.has('intake')
-    ? Object.values(stores.intakeRequests).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    ? Object.values(stores.intakeRequests).filter((item) => !tenderOnly || item.type !== 'Project').sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((request) => actor.commercial ? request : { ...request, valueText: '' }) : [];
+  const projectIds = new Set(tenderOnly ? allRecords.filter(({ type }) => type === 'Project').map(({ id }) => id) : []);
   return {
     revision,
     data: {
       company: { ...company, currency: 'AED', billingCurrency: 'USD', billingCycle: 'monthly', pricePerUser: 5 },
-      accessModelVersion: 55, users: users.map(publicUser), records, audit: readAudit(db, actor), intakeRequests,
+      accessModelVersion: 55, tenderOnly, users: users.map(publicUser), records,
+      audit: readAudit(db, actor).filter((event) => !projectIds.has(event.recordId)), intakeRequests,
       categories: categoryOptions(db, actor.company_id, stores.categories),
       bidDecisions: projected('bidDecisions'), submissionReady: projected('submissionReady'),
-      governanceReviews: projected('governanceReviews'), commandMemory: actor.commercial ? stores.commandMemory : {},
+      governanceReviews: projected('governanceReviews'), commandMemory: actor.commercial ? (tenderOnly ? stores.tenderCommandMemory : stores.commandMemory) : {},
     },
   };
 }
@@ -321,7 +325,7 @@ function allowedRecord(actor, old, input) {
   return { ...next, id: input.id, companyId: actor.company_id };
 }
 
-function updateRecords(db, actor, original, result, change, stores, categories) {
+function updateRecords(db, actor, original, result, change, stores, categories, tenderOnly) {
   object(change, ['upsert', 'remove']);
   const remove = list(change.remove ?? [], 10_000).map(idValue);
   const upsert = list(change.upsert ?? [], 10_000);
@@ -333,6 +337,9 @@ function updateRecords(db, actor, original, result, change, stores, categories) 
     touched.add(id);
     const previous = original.get(id);
     const next = allowedRecord(actor, previous, row);
+    if (tenderOnly && (previous?.type === 'Project' || next.type === 'Project')) {
+      fail(403, 'Projects are disabled in this workspace.');
+    }
     if ((!previous || next.category !== previous.category) && !categories.includes(next.category)) {
       fail(400, 'Choose a category from the workspace list.');
     }
@@ -342,6 +349,7 @@ function updateRecords(db, actor, original, result, change, stores, categories) 
     if (touched.has(id)) fail(400, 'A record change repeats the same ID.');
     touched.add(id);
     if (!original.has(id)) fail(404, 'Record not found.');
+    if (tenderOnly && original.get(id).type === 'Project') fail(403, 'Projects are disabled in this workspace.');
     if (!canWriteRecord(actor, original.get(id).type)) fail(403, 'Your account cannot delete this record type.');
     result.delete(id);
   }
@@ -388,7 +396,7 @@ function recordInScope(actor, records, id) {
   return record;
 }
 
-function updateIntake(actor, stores, records, change) {
+function updateIntake(actor, stores, records, change, tenderOnly) {
   if (!actor.access.has('intake')) fail(403, 'Your account cannot edit intake requests.');
   object(change, ['upsert', 'remove']);
   const intake = stores.intakeRequests;
@@ -400,6 +408,7 @@ function updateIntake(actor, stores, records, change) {
     if (touched.has(id)) fail(400, 'An intake change repeats the same ID.');
     touched.add(id);
     const prior = Object.hasOwn(intake, id) ? intake[id] : undefined;
+    if (tenderOnly && (prior?.type === 'Project' || input.type === 'Project')) fail(403, 'Projects are disabled in this workspace.');
     const request = { ...prior, id, companyId: actor.company_id, createdAt: prior?.createdAt ?? new Date().toISOString(),
       createdBy: prior?.createdBy ?? actor.name, approvedAt: prior?.approvedAt ?? '', approvedBy: prior?.approvedBy ?? '' };
     for (const [field, limit] of Object.entries(intakeTextFields)) {
@@ -431,6 +440,7 @@ function updateIntake(actor, stores, records, change) {
     if (touched.has(id)) fail(400, 'An intake change repeats the same ID.');
     touched.add(id);
     if (!Object.hasOwn(intake, id)) fail(404, 'Intake request not found.');
+    if (tenderOnly && intake[id].type === 'Project') fail(403, 'Projects are disabled in this workspace.');
     delete intake[id];
   }
   if (Object.keys(intake).length > 10_000) fail(400, 'The workspace can hold up to 10,000 intake requests.');
@@ -503,7 +513,7 @@ function workspaceAudit(db, actor, records, entries, summary) {
   add.run(randomUUID(), actor.company_id, actor.id, 'workspace.saved', actor.company_id, Date.now(), JSON.stringify(summary));
 }
 
-export function saveWorkspace(db, principal, input) {
+export function saveWorkspace(db, principal, input, { tenderOnly = false } = {}) {
   object(input, ['revision', 'changes']);
   const actor = workspaceActor(db, principal);
   if (actor.role === 'viewer') fail(403, 'Your account cannot edit this workspace.');
@@ -520,13 +530,14 @@ export function saveWorkspace(db, principal, input) {
   const original = new Map(readRecords(db, actor.company_id).map((record) => [record.id, record]));
   const records = new Map(original);
   if (Object.hasOwn(changes, 'records')) {
-    updateRecords(db, actor, original, records, changes.records, stores, categoryOptions(db, actor.company_id, stores.categories));
+    updateRecords(db, actor, original, records, changes.records, stores, categoryOptions(db, actor.company_id, stores.categories), tenderOnly);
   }
-  if (Object.hasOwn(changes, 'intakeRequests')) updateIntake(actor, stores, records, changes.intakeRequests);
+  const scopedRecords = tenderOnly ? new Map([...records].filter(([, record]) => record.type !== 'Project')) : records;
+  if (Object.hasOwn(changes, 'intakeRequests')) updateIntake(actor, stores, scopedRecords, changes.intakeRequests, tenderOnly);
   for (const key of Object.keys(linkedStores)) {
-    if (Object.hasOwn(changes, key)) updateLinkedStore(actor, key, records, stores[key], changes[key]);
+    if (Object.hasOwn(changes, key)) updateLinkedStore(actor, key, scopedRecords, stores[key], changes[key]);
   }
-  if (Object.hasOwn(changes, 'commandMemory')) updateMemory(actor, stores.commandMemory, changes.commandMemory);
+  if (Object.hasOwn(changes, 'commandMemory')) updateMemory(actor, tenderOnly ? stores.tenderCommandMemory : stores.commandMemory, changes.commandMemory);
   const payload = JSON.stringify(stores);
   const recordBytes = Buffer.byteLength(JSON.stringify([...records.values()]));
   if (Buffer.byteLength(payload) + recordBytes > 12 * 1024 * 1024) {

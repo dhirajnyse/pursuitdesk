@@ -1,5 +1,6 @@
 (function () {
   const connectedWorkspace = window.PURSUITDESK_WORKSPACE;
+  const tenderOnly = connectedWorkspace?.data.tenderOnly === true;
   const BRAND_NAME = "PursuitDesk";
   const BRAND_DOMAIN = "pursuitdesk.app";
   const BUILD_VERSION = "v1149";
@@ -15,7 +16,7 @@
   const COMMAND_MEMORY_KEY = "pursuitDesk:commandMemory:v1";
   const PEACE_PROGRESS_KEY = "pursuitDesk:peaceProgress:v1";
   const ROOM_MEMORY_LIMIT = 6;
-  const TYPE_OPTIONS = ["EOI", "Tender", "Project"];
+  const TYPE_OPTIONS = tenderOnly ? ["EOI", "Tender"] : ["EOI", "Tender", "Project"];
   const STATUS_OPTIONS = [
     "Active",
     "Ongoing",
@@ -13677,7 +13678,8 @@
   ];
   const DEFAULT_OPERATION_ACCESS_KEYS = ["tenders", "projects"];
   const COMMERCIAL_ACCESS_KEYS = ["tenderInsights", "projectInsights", "forecast", "clients", "contracts", "reports", "advisor", "autopilot", "timeMachine", "winLab", "decisionTwin", "command"];
-  const GRANTABLE_ACCESS_SECTIONS = ACCESS_SECTIONS.filter((section) => !ADMIN_ONLY_SECTION_KEYS.includes(section.key));
+  const GRANTABLE_ACCESS_SECTIONS = ACCESS_SECTIONS.filter((section) =>
+    !ADMIN_ONLY_SECTION_KEYS.includes(section.key) && (!tenderOnly || !["projects", "projectInsights"].includes(section.key)));
   const GOVERNANCE_ACCESS_KEYS = ["governance", "import", "documents"];
   const DATA_ARCHITECTURE_LAYERS = [
     {
@@ -14728,6 +14730,7 @@ const state = {
   }
 
   function hasSectionAccess(key, user = state.user) {
+    if (tenderOnly && ["projects", "projectInsights"].includes(key)) return false;
     if (ADMIN_ONLY_SECTION_KEYS.includes(key)) return isAdminUser(user);
     return userAccess(user).includes(key);
   }
@@ -14799,6 +14802,7 @@ const state = {
 
   function openView(view, options = {}) {
     const cleanView = normalizeViewName(view);
+    if (tenderOnly && ["Projects", "Project Insights"].includes(cleanView)) return false;
     if (!cleanView) return false;
     const sectionKey = sectionForView(cleanView);
     const adminOnly = ADMIN_ONLY_SECTION_KEYS.includes(sectionKey);
@@ -15725,12 +15729,12 @@ const state = {
                 <div class="company-pill">From opportunity to delivery</div>
               </div>
             </div>
-            <h1>The operating desk for pursuits, tenders, and active projects.</h1>
+            <h1>${connectedWorkspace ? "The workspace for EOIs and tenders." : "The operating desk for pursuits, tenders, and active projects."}</h1>
             <p>Turn the current Excel trackers into a governed company workspace with clean editing, role access, fast filters, focused insights, and controlled membership management.</p>
             <div class="login-signal-strip">
               <span class="status-pill is-live">${connectedWorkspace ? "Connected workspace" : "Excel-ready MVP"}</span>
               <span class="status-pill">Role access</span>
-              <span class="status-pill">Tender + project desk</span>
+              <span class="status-pill">${connectedWorkspace ? "EOI + tender desk" : "Tender + project desk"}</span>
             </div>
             <div class="login-stats" ${connectedWorkspace ? "hidden" : ""}>
               <div class="login-stat"><strong>${totalRecords}</strong><span>Sample records</span></div>
@@ -17082,6 +17086,9 @@ const state = {
       </div>
     `;
     bindAdminViewButtons();
+    if (tenderOnly) {
+      for (const control of app.querySelectorAll('[data-view="Projects"], [data-view="Project Insights"]')) control.hidden = true;
+    }
     focusQuickSearch();
   }
 
@@ -17667,12 +17674,12 @@ const state = {
         "CSV Pilot",
       ].map(csvCell).join(","),
       [
-        "Project",
-        "CSV-PRJ-001",
+        tenderOnly ? "EOI" : "Project",
+        tenderOnly ? "CSV-EOI-001" : "CSV-PRJ-001",
         "ADNOC HQ",
-        "Imported project demo row",
+        tenderOnly ? "Imported EOI demo row" : "Imported project demo row",
         "Software",
-        "Ongoing",
+        tenderOnly ? "Active" : "Ongoing",
         "2026-05-12",
         "2026-12-31",
         "AED 450000",
@@ -17878,6 +17885,7 @@ const state = {
       if (!reference) issues.push("Missing reference");
       if (!raw.client) issues.push("Missing client");
       if (!raw.title) issues.push("Missing title");
+      if (tenderOnly && type === "Project") issues.push("Only EOIs and tenders can be imported in this workspace.");
       if (connectedWorkspace && !workspaceCategories().includes(raw.category)) issues.push("Choose a category from the workspace list.");
       if (duplicateKey && existingReferences.has(duplicateKey)) issues.push("Duplicate existing reference");
       if (duplicateKey && importedReferences.has(duplicateKey)) issues.push("Duplicate in import");
@@ -105010,7 +105018,7 @@ const state = {
   function renderBuildLaunchRoadmap(tracker) {
     if (connectedWorkspace) {
       const connectedGates = [
-        ["Local staging", "Ready", "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
+        ["Local staging", "Ready", tenderOnly ? "Local staging is focused on EOIs and tenders. Project features are paused." : "The full workspace runs on this PC. A sample opportunity was taken from EOI through Tender and Project.", "green"],
         ["People and access", "Verified locally", "Admins can add users and save several section permissions together. A separate pilot Editor can sign in and use the assigned sections.", "green"],
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
@@ -120322,7 +120330,7 @@ const state = {
     const groups = [
       ["Open tenders", records.filter((record) => record.type === "Tender" && !isClosedRecord(record))],
       ["Awarded tenders", records.filter((record) => record.type === "Tender" && record.status === "Awarded")],
-      ["Open projects", records.filter((record) => record.type === "Project" && !isClosedRecord(record))],
+      ...(!tenderOnly ? [["Open projects", records.filter((record) => record.type === "Project" && !isClosedRecord(record))]] : []),
     ];
     return `
       <section class="everyday-intake everyday-reports">

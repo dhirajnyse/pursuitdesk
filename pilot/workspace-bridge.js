@@ -94,6 +94,7 @@
     }
     normalized.audit = asList(payload.audit);
     normalized.categories = asList(payload.categories);
+    normalized.tenderOnly = payload.tenderOnly === true;
     return {
       data: normalized,
       self,

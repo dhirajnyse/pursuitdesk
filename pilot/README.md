@@ -44,6 +44,8 @@ EOI,SYN-100,Example Client,Warehouse survey,Survey,Open,2026-12-05,2026-12-19,Pi
 
 ## Staging and recovery
 
+The connected workspace currently enables EOIs and Tenders only. Project records stay in the database and are excluded from the active workspace and exports. To restore Projects later, start a separate rehearsal with `PILOT_INCLUDE_PROJECTS=1` before changing staging.
+
 The supplied Compose setup runs the workspace and its HTTPS proxy on one Linux server. Point a staging DNS name at the server and allow inbound ports 80 and 443. Set `PILOT_DOMAIN` to that hostname. From the repository root, build and provision a fresh workspace:
 
 ```sh

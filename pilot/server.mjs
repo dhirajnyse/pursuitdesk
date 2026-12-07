@@ -356,10 +356,10 @@ function json(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-function importPreview(db, companyId, text) {
+function importPreview(db, companyId, text, tenderOnly) {
   const references = db.prepare('SELECT reference FROM records WHERE company_id = ?').all(companyId);
   try {
-    return previewImport(text, references.map(({ reference }) => reference));
+    return previewImport(text, references.map(({ reference }) => reference), { tenderOnly });
   } catch (error) {
     throw new HttpError(400, error.message);
   }
@@ -390,11 +390,13 @@ function signInLimiter() {
   };
 }
 
-export function createPilotServer({ db, publicDir, secureCookies = false, publicOrigin, workspaceRoot }) {
+export function createPilotServer({ db, publicDir, secureCookies = false, publicOrigin, workspaceRoot, tenderOnly = false }) {
   const cookieName = secureCookies ? '__Host-pursuitdesk_session' : 'pursuitdesk_session';
   const beginSignIn = signInLimiter();
   const editableFields = Object.keys(fields).filter((field) => field !== 'sourceSheet');
   const editors = ['admin', 'editor'];
+  const scope = { tenderOnly };
+  const enabledType = (type) => !tenderOnly || type !== 'Project';
   const admins = ['admin'];
   const configuredOrigin = publicOrigin ? new URL(publicOrigin).origin : undefined;
   let pendingHashes = 0;
@@ -517,13 +519,13 @@ export function createPilotServer({ db, publicDir, secureCookies = false, public
     switch (route) {
       case 'GET /api/workspace': {
         const user = requireRole(db, hash);
-        return json(response, 200, readWorkspace(db, user));
+        return json(response, 200, readWorkspace(db, user, scope));
       }
       case 'PATCH /api/workspace': {
         requireRole(db, hash, editors);
         const input = await readJson(request, 12 * 1024 * 1024);
         checkKeys(input, ['revision', 'changes']);
-        const saved = transaction(db, () => saveWorkspace(db, requireRole(db, hash, editors), input));
+        const saved = transaction(db, () => saveWorkspace(db, requireRole(db, hash, editors), input, scope));
         return json(response, 200, saved);
       }
       case 'GET /api/health':
@@ -548,7 +550,7 @@ export function createPilotServer({ db, publicDir, secureCookies = false, public
       }
       case 'GET /api/records': {
         const user = requireRole(db, hash);
-        return json(response, 200, { records: listRecords(db, user.company_id).filter((record) => canReadWorkspaceRecord(user, record.type)) });
+        return json(response, 200, { records: listRecords(db, user.company_id).filter((record) => enabledType(record.type) && canReadWorkspaceRecord(user, record.type)) });
       }
       case 'POST /api/records': {
         requireRole(db, hash, editors);
@@ -556,7 +558,7 @@ export function createPilotServer({ db, publicDir, secureCookies = false, public
         checkKeys(input, editableFields);
         const record = transaction(db, () => {
           const user = requireRole(db, hash, editors);
-          if (!canWriteWorkspaceRecord(user, input.type)) throw new HttpError(403, 'Your account cannot edit this record type.');
+          if (!enabledType(input.type) || !canWriteWorkspaceRecord(user, input.type)) throw new HttpError(403, 'Your account cannot edit this record type.');
           const created = insertRecord(db, user.company_id, input);
           audit(db, user.company_id, user.id, 'record.created', created.id);
           return created;
@@ -565,7 +567,7 @@ export function createPilotServer({ db, publicDir, secureCookies = false, public
       }
       case 'GET /api/records.csv': {
         const user = requireRole(db, hash);
-        const csv = exportRecords(listRecords(db, user.company_id).filter((record) => canReadWorkspaceRecord(user, record.type)));
+        const csv = exportRecords(listRecords(db, user.company_id).filter((record) => enabledType(record.type) && canReadWorkspaceRecord(user, record.type)));
         response.writeHead(200, {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': 'attachment; filename="pursuitdesk-records.csv"',
@@ -581,7 +583,7 @@ export function createPilotServer({ db, publicDir, secureCookies = false, public
         const commit = route.endsWith('/commit');
         const run = () => {
           const user = requireRole(db, hash, admins);
-          const { records, ...preview } = importPreview(db, user.company_id, input.text);
+          const { records, ...preview } = importPreview(db, user.company_id, input.text, tenderOnly);
           if (!commit) return preview;
           for (const record of records) {
             const created = insertRecord(db, user.company_id, record);
@@ -629,7 +631,7 @@ export function createPilotServer({ db, publicDir, secureCookies = false, public
       const record = transaction(db, () => {
         const user = requireRole(db, hash, editors);
         const previous = getRecord(db, user.company_id, recordId);
-        if (!canWriteWorkspaceRecord(user, previous.type) || !canWriteWorkspaceRecord(user, input.type ?? previous.type)) {
+        if (!enabledType(previous.type) || !enabledType(input.type) || !canWriteWorkspaceRecord(user, previous.type) || !canWriteWorkspaceRecord(user, input.type ?? previous.type)) {
           throw new HttpError(403, 'Your account cannot edit this record type.');
         }
         const updated = updateRecord(db, user.company_id, recordId, input);

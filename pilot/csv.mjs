@@ -110,7 +110,7 @@ function dateValue(value) {
     ? value : null;
 }
 
-export function previewImport(text, existingReferences = []) {
+export function previewImport(text, existingReferences = [], { tenderOnly = false } = {}) {
   if (typeof text !== "string" || !text.trim()) throw new Error("Paste or upload a CSV or tab-separated export.");
   if (Buffer.byteLength(text) > 512 * 1024) throw new Error("Import files must be no larger than 512 KiB.");
   const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
@@ -137,6 +137,7 @@ export function previewImport(text, existingReferences = []) {
     }
     record.type = types.get(token(record.type)) || "";
     if (!record.type) errors.push("Type must be EOI, Tender, or Project.");
+    if (tenderOnly && record.type === "Project") errors.push("Projects are disabled in this workspace.");
     if (!record.reference) errors.push("Reference is required.");
     if (!record.title) errors.push("Title is required.");
     record.status ||= "Open";
