@@ -149587,7 +149587,7 @@ const state = {
           <div class="table-panel">
             <div class="table-head">
               <div>
-                <span class="panel-label">Editable tracker</span>
+                <span class="panel-label">${everyday ? "Tracker" : "Editable tracker"}</span>
                 <h2>${state.view === "Projects" ? "Projects" : "Tenders"}</h2>
               </div>
               <div class="table-head-meta">
@@ -150095,11 +150095,11 @@ const state = {
     const signal = rowOperatingSignal(record);
     return `
       <tr class="${selected} row-signal-${escapeHtml(signal.tone)}" data-id="${escapeHtml(record.id)}">
-        <td>${editableCell(record, "reference", "mono")}</td>
-        <td>${editableCell(record, "client")}</td>
+        <td>${connectedWorkspace ? `<span class="cell-plain mono">${escapeHtml(record.reference || "—")}</span>` : editableCell(record, "reference", "mono")}</td>
+        <td>${connectedWorkspace ? `<span class="cell-plain">${escapeHtml(record.client || "—")}</span>` : editableCell(record, "client")}</td>
         <td>
           <div class="cell-stack">
-            ${editableCell(record, "title")}
+            ${connectedWorkspace ? `<span class="cell-plain">${escapeHtml(record.title || "—")}</span>` : editableCell(record, "title")}
             ${renderRowChips(record)}
           </div>
         </td>
@@ -152261,11 +152261,8 @@ const state = {
       render();
       return;
     }
-    if (!button && row && !event.target.closest("button, select, input, textarea, [contenteditable]")) {
-      if (connectedWorkspace && recordFormHasEdits() && !window.confirm("Discard your unsaved record edits?")) return;
-      state.newRecordDraft = null;
+    if (!connectedWorkspace && !button && row && !event.target.closest("button, select, input, textarea, [contenteditable]")) {
       state.selectedId = row.dataset.id;
-      if (connectedWorkspace) state.detailCollapsed = false;
       render();
       return;
     }
