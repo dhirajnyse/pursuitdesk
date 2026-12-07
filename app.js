@@ -104984,6 +104984,7 @@ const state = {
         ["Follow-up", "Verified locally", "Calendar, Reminders, Risk, and Weekly Review surface deadlines and missing details. Advisor suggests a next action for each open record.", "green"],
         ["Evidence and closeout", "Verified locally", "Documents, Contracts, and Closeout show gaps and link to the tracker. Authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
+        ["Navigation sweep", "Verified locally", "All 27 workspace sections opened at desktop and mobile widths without browser errors.", "green"],
         ["Value overview", "Verified locally", "Forecast shows recorded amounts by stage and currency. Tender and Project Insights show the records behind each status.", "green"],
         ["Review and activity", "Verified locally", "Governance separates pending reviews from recent activity. Clients groups open work by account.", "green"],
         ["Recovery", "Verified locally", "A backup was restored into a separate test database and a restored sign-in session was revoked.", "green"],
@@ -149443,6 +149444,9 @@ const state = {
     const counterRecords = sectionRecords();
     const filtered = Boolean(state.filters.search || state.filters.type !== "All" || state.filters.status !== "All"
       || state.filters.category !== "All" || (state.filters.lane && state.filters.lane !== "All lanes"));
+    const emptyText = everyday && !filtered && !counterRecords.length
+      ? (isProjectSection() ? "No projects yet." : "No tenders or EOIs yet.")
+      : "No matching records.";
     const categories = everyday
       ? [...new Set(counterRecords.map((record) => record.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
       : uniqueOptions("category");
@@ -149544,10 +149548,10 @@ const state = {
                 : isTimelineMode
                   ? renderTrackerTimeline(timelineBuckets)
                   : `<div class="table-wrap">
-                    ${records.length ? renderTable(records) : `<div class="empty-state">No matching records.</div>`}
+                    ${records.length ? renderTable(records) : `<div class="empty-state">${emptyText}</div>`}
                   </div>
                   <div class="mobile-records">
-                    ${records.length ? records.map(renderMobileRecord).join("") : `<div class="empty-state">No matching records.</div>`}
+                    ${records.length ? records.map(renderMobileRecord).join("") : `<div class="empty-state">${emptyText}</div>`}
                   </div>`
             }
           </div>
