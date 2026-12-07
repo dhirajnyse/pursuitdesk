@@ -14167,7 +14167,7 @@ const state = {
       status: validStatus ? saved.status : "All",
       search: "", category: sectionRecords().some((record) => record.category === saved.category) ? saved.category : "All", lane: "All lanes",
     });
-    state.trackerMode = ["Board", "Timeline"].includes(saved.mode) ? saved.mode : "Sheet";
+    state.trackerMode = state.view === "Projects" && ["Board", "Timeline"].includes(saved.mode) ? saved.mode : "Sheet";
     state.trackerSort = TRACKER_SORT_OPTIONS.some(([key]) => key === saved.sort) ? saved.sort : "recent";
     state.tableDensity = saved.density === "Compact" ? "Compact" : "Comfortable";
   }
@@ -14813,13 +14813,20 @@ const state = {
     }
     const sameView = cleanView === state.view;
     const hadOpenOverlay = state.roomsOpen || state.adminToolsOpen || state.quickSearchOpen || Boolean(state.quickSearch);
+    const resetTenderSheet = connectedWorkspace && cleanView === "Tenders";
     if (sameView) {
       state.roomsOpen = false;
       state.adminToolsOpen = false;
       state.quickSearchOpen = false;
       state.quickSearch = "";
       if (options.syncRoute !== false) syncViewRoute(state.view);
-      if (hadOpenOverlay) {
+      if (resetTenderSheet) {
+        state.trackerMode = "Sheet";
+        state.newRecordDraft = null;
+        state.selectedId = null;
+        state.detailCollapsed = true;
+      }
+      if (hadOpenOverlay || resetTenderSheet) {
         if (options.deferRender) scheduleViewRender({ scroll: false });
         else render();
       }
@@ -14843,6 +14850,7 @@ const state = {
     if (!typeOptions.includes(state.filters.type)) state.filters.type = "All";
     restoreTrackerView();
     state.selectedId = null;
+    if (resetTenderSheet) state.detailCollapsed = true;
     if (options.syncRoute !== false) syncViewRoute(state.view);
     if (options.deferRender) scheduleViewRender();
     else {
@@ -159573,6 +159581,7 @@ const state = {
       const type = button.dataset.type;
       if (!["All", "Tender", "EOI"].includes(type)) return;
       state.filters.type = type;
+      state.trackerMode = "Sheet";
       rememberTrackerView();
       state.newRecordDraft = null;
       state.selectedId = null;
