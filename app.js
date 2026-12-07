@@ -14814,6 +14814,7 @@ const state = {
     const sameView = cleanView === state.view;
     const hadOpenOverlay = state.roomsOpen || state.adminToolsOpen || state.quickSearchOpen || Boolean(state.quickSearch);
     const resetTenderSheet = connectedWorkspace && cleanView === "Tenders";
+    if (resetTenderSheet) state.showTrackerTools = false;
     if (sameView) {
       state.roomsOpen = false;
       state.adminToolsOpen = false;
