@@ -113,8 +113,8 @@ test("pilot shares work within a company, enforces company and role boundaries, 
   assert.equal(project.type, "Project");
 
   const csv = [
-    "type,reference,client,title,status,startDate,endDate,amount,agreements",
-    "Tender,HW-002,Port Inc,New quay,Open,05/12/2026,2026-12-10,1357939,Private commercial clause",
+    "EOI or RFT,reference,client,title,status,startDate,endDate,amount,agreements",
+    "RFT,HW-002,Port Inc,New quay,Open,05/12/2026,2026-12-10,1357939,Private commercial clause",
     "Project,hw-001,Port Inc,Duplicate,Open",
     "EOI,HW-003,Port Inc,,Open",
     "EOI,HW-004,Port Inc,Reversed dates,Open,2026-12-12,2026-12-10",
@@ -133,6 +133,7 @@ test("pilot shares work within a company, enforces company and role boundaries, 
   const teamRecords = (await editor("GET", "/api/records")).data.records;
   assert.deepEqual(teamRecords.map((record) => record.reference).sort(), ["HW-001", "HW-002"]);
   const imported = teamRecords.find((record) => record.reference === "HW-002");
+  assert.equal(imported.type, "Tender");
   assert.equal(imported.startDate, "2026-12-05");
   assert.equal(imported.endDate, "2026-12-10");
   assert.deepEqual((await outsider("GET", "/api/records")).data.records.map((record) => record.reference), ["HW-001"]);

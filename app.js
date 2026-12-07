@@ -13533,6 +13533,7 @@
   const ACCESS_MODEL_VERSION = 57;
   const BILLING_TERMS = ["Monthly", "Annual"];
   const IMPORT_COLUMNS = ["type", "reference", "client", "title", "category", "status", "startDate", "endDate", "valueText", "owner", "sourceSheet"];
+  const TENDER_CSV_COLUMNS = [...IMPORT_COLUMNS, "notes"];
   const ADMIN_ONLY_SECTION_KEYS = ["membership", "pitch", "buildPhase"];
   const ADMIN_TOOL_VIEWS = [
     { key: "pitch", label: "Pilot Pitch", view: "Pilot Pitch", note: "Buyer one-pager, pilot proof, and sales close flow.", tone: "green", href: "#pilot-pitch" },
@@ -17747,6 +17748,8 @@ const state = {
     const aliases = {
       type: "type",
       recordtype: "type",
+      eoiorrft: "type",
+      eoirft: "type",
       module: "type",
       reference: "reference",
       ref: "reference",
@@ -17803,8 +17806,8 @@ const state = {
     const key = normalize(value).replace(/[^a-z0-9]/g, "");
     if (key === "eoi" || key === "expressionofinterest") return "EOI";
     if (key === "project" || key === "projects") return "Project";
-    if (key === "tender" || key === "bid" || key === "opportunity") return "Tender";
-    return "Tender";
+    if (["tender", "rft", "requestfortender", "bid", "opportunity"].includes(key)) return "Tender";
+    return tenderOnly ? "" : "Tender";
   }
 
   function normalizeImportStatus(value, type) {
@@ -17891,6 +17894,7 @@ const state = {
       const reference = raw.reference || raw.agreementNo || "";
       const duplicateKey = normalize(reference);
       const issues = [];
+      if (!type) issues.push("Enter EOI or RFT (Tender) in the type column.");
       if (!reference) issues.push("Missing reference");
       if (!raw.client) issues.push("Missing client");
       if (!raw.title) issues.push("Missing title");
@@ -17990,7 +17994,8 @@ const state = {
   }
 
   function downloadImportTemplate() {
-    const blob = new Blob([`${IMPORT_COLUMNS.join(",")}\n`], { type: "text/csv;charset=utf-8" });
+    const columns = connectedWorkspace ? TENDER_CSV_COLUMNS : IMPORT_COLUMNS;
+    const blob = new Blob([`${columns.join(",")}\n`], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "pursuitdesk-import-template.csv";
@@ -119375,7 +119380,7 @@ const state = {
           <div class="info-head"><h2>Import records</h2>
             <button class="ghost-btn" type="button" data-action="toggle-import-analysis">Data checks</button>
           </div>
-          <p>Upload a CSV or paste rows copied from Excel. Preview the rows before importing.</p>
+          <p>${tenderOnly ? "Use one CSV for EOIs and tenders. Set the type to EOI or RFT (Tender) on each row, then preview before importing." : "Upload a CSV or paste rows copied from Excel. Preview the rows before importing."}</p>
           <div class="import-actions">
             <label class="ghost-btn import-file-button">Upload CSV<input type="file" aria-label="Upload CSV" accept=".csv,.txt,.tsv" data-import-file></label>
             <button class="ghost-btn" type="button" data-action="download-import-template">Download template</button>
@@ -149583,7 +149588,7 @@ const state = {
               </div>` : ""}
               ${!everyday || !state.detailCollapsed ? `<button class="ghost-btn" type="button" data-action="toggle-detail">${state.detailCollapsed ? "Show detail" : "Close details"}</button>` : ""}
               ${!everyday || canEdit() ? `<button class="secondary-btn" type="button" data-action="add" ${canEdit() ? "" : "disabled"}>${everyday ? (isProjectSection() ? "New project" : state.filters.type === "EOI" ? "New EOI" : "New tender") : "New"}</button>` : ""}
-              <button class="ghost-btn" type="button" data-action="export">${everyday ? "Export CSV" : "Export"}</button>
+              <button class="ghost-btn" type="button" data-action="export">${everyday && isTenderSection() ? "Export Tenders &amp; EOIs" : everyday ? "Export CSV" : "Export"}</button>
             </div>
           </section>
 
@@ -151635,8 +151640,9 @@ const state = {
   }
 
   function exportCsv() {
-    const rows = filterRecords();
-    const columns = isOperationalTrackerSection()
+    const combined = connectedWorkspace && isTenderSection();
+    const rows = combined ? sortTrackerRecords(sectionRecords()) : filterRecords();
+    const columns = combined ? TENDER_CSV_COLUMNS : isOperationalTrackerSection()
       ? [
           "type",
           "reference",
@@ -151668,7 +151674,10 @@ const state = {
       ...rows.map((record) =>
         columns
           .map((column) => {
-            const text = String(record[column] ?? "");
+            const value = combined && ["valueText", "sourceSheet"].includes(column) ? ""
+              : combined && column === "type" && record.type === "Tender" ? "RFT"
+              : record[column];
+            const text = String(value ?? "");
             const safeText = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
             return `"${safeText.replaceAll('"', '""')}"`;
           })
@@ -151679,7 +151688,7 @@ const state = {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "pursuitdesk-export.csv";
+    link.download = combined ? "pursuitdesk-tenders-and-eois.csv" : "pursuitdesk-export.csv";
     link.hidden = true;
     document.body.append(link);
     link.click();

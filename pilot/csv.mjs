@@ -10,6 +10,7 @@ const limits = {
 
 const aliases = new Map(Object.entries({
   type: "type", recordtype: "type", module: "type",
+  eoiorrft: "type", eoirft: "type",
   reference: "reference", ref: "reference", refno: "reference",
   tenderno: "reference", opportunityno: "reference",
   client: "client", customer: "client", account: "client",
@@ -25,6 +26,7 @@ const aliases = new Map(Object.entries({
 const types = new Map(Object.entries({
   eoi: "EOI", expressionofinterest: "EOI",
   tender: "Tender", bid: "Tender", opportunity: "Tender",
+  rft: "Tender", requestfortender: "Tender",
   project: "Project", projects: "Project",
 }));
 
@@ -136,7 +138,7 @@ export function previewImport(text, existingReferences = [], { tenderOnly = fals
       errors.push("More cells than column headings.");
     }
     record.type = types.get(token(record.type)) || "";
-    if (!record.type) errors.push("Type must be EOI, Tender, or Project.");
+    if (!record.type) errors.push(tenderOnly ? "Type must be EOI or RFT (Tender)." : "Type must be EOI, RFT (Tender), or Project.");
     if (tenderOnly && record.type === "Project") errors.push("Projects are disabled in this workspace.");
     if (!record.reference) errors.push("Reference is required.");
     if (!record.title) errors.push("Title is required.");
