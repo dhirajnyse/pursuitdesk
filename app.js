@@ -19711,8 +19711,37 @@ const state = {
     return { advisorScore, brief, decisionQueue, doNow, lanes, recommendationValue, recommendations, scheduleCleanup, signalConfidence };
   }
 
+  function renderAdvisorActions(model) {
+    const actions = {
+      Recover: "Review the overdue deadline and confirm the next step.",
+      Decide: "Confirm whether to bid, watch, or pass.",
+      Protect: "Check the owner, deadline, and supporting evidence.",
+      Rhythm: "Review progress at the next team check-in.",
+    };
+    const limit = state.advisorActionLimit || 8;
+    return `
+      <section class="everyday-intake everyday-reports">
+        <div class="everyday-intro"><div><h2>Suggested next actions</h2><p>Suggestions based on deadlines, missing details, and bid status.</p></div>
+          <button class="ghost-btn" type="button" data-action="toggle-advisor-analysis">Advisor analysis</button>
+        </div>
+        <section class="everyday-deadlines">
+          <h2>Priorities</h2>
+          ${model.recommendations.length ? `<ul>${model.recommendations.slice(0, limit).map(({ record, lane, missing }) => {
+            const title = record.title || record.reference || "Untitled record";
+            const action = lane === "Clean up" ? `Fill in: ${missing.join(", ")}.` : actions[lane];
+            const summary = `<strong>${escapeHtml(title)}</strong><span>${escapeHtml(action)}</span>`;
+            return canAccessView(record.type === "Project" ? "Projects" : "Tenders")
+              ? `<li><button type="button" data-action="home-open-record" data-id="${escapeHtml(record.id)}">${summary}</button></li>`
+              : `<li class="report-readonly-row">${summary}</li>`;
+          }).join("")}</ul>` : "<p>No open work to review.</p>"}
+          ${model.recommendations.length > limit ? '<button class="ghost-btn" type="button" data-action="more-advisor-actions">Show more actions</button>' : ""}
+        </section>
+      </section>`;
+  }
+
   function renderPursuitAdvisorPage() {
     const model = cachedRenderModel("pursuitAdvisor", () => buildPursuitAdvisorModel());
+    if (connectedWorkspace && !state.showAdvisorAnalysis) return renderAdvisorActions(model);
     const renderRecommendation = (item) => `
       <article class="action-card tone-${escapeHtml(item.tone)}">
         <span class="metric-label">${escapeHtml(item.lane)}</span>
@@ -19723,6 +19752,7 @@ const state = {
     `;
     return `
       <section class="advisor-room">
+        ${connectedWorkspace ? '<button class="ghost-btn" type="button" data-action="toggle-advisor-analysis">Back to suggested actions</button>' : ""}
         <div class="command-hero advisor-hero">
           <div>
             <span class="metric-label">Pursuit advisor</span>
@@ -104951,7 +104981,7 @@ const state = {
         ["Daily workflow", "Verified locally", "Drafts stay out of the tracker until saved. EOIs convert in place. Tracker filters show match counts, and global search opens records across both trackers.", "green"],
         ["Spreadsheet import", "Verified locally", "Users preview pasted rows before saving. Editing the source after preview requires a fresh preview.", "green"],
         ["Category list", "Verified locally", "Administrators manage the company list. New tenders, EOIs, and projects use an approved category.", "green"],
-        ["Follow-up", "Verified locally", "Calendar shows upcoming work by date. Reminders, Risk, and Weekly Review highlight overdue work and gaps in ownership or dates.", "green"],
+        ["Follow-up", "Verified locally", "Calendar, Reminders, Risk, and Weekly Review surface deadlines and missing details. Advisor suggests a next action for each open record.", "green"],
         ["Evidence and closeout", "Verified locally", "Documents, Contracts, and Closeout show gaps and link to the tracker. Authorized users can update agreement and award details.", "green"],
         ["Bid decisions", "Verified locally", "Bid Desk separates opportunities awaiting a decision from those already reviewed.", "green"],
         ["Value overview", "Verified locally", "Forecast shows recorded amounts by stage and currency. Tender and Project Insights show the records behind each status.", "green"],
@@ -159661,6 +159691,12 @@ const state = {
     }
     if (action === "toggle-insight-details" && connectedWorkspace) {
       state.showDetailedInsights = !state.showDetailedInsights;
+      render();
+      return;
+    }
+    if (connectedWorkspace && ["toggle-advisor-analysis", "more-advisor-actions"].includes(action)) {
+      if (action === "toggle-advisor-analysis") state.showAdvisorAnalysis = !state.showAdvisorAnalysis;
+      else state.advisorActionLimit = (state.advisorActionLimit || 8) + 8;
       render();
       return;
     }
