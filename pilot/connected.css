@@ -96,8 +96,10 @@ body { padding-bottom: 58px; }
   min-width: 0;
   overflow: visible;
 }
-.pilot-user-home { width: min(100%, 350px); }
-.pilot-user-home .everyday-cards { grid-template-columns: minmax(0, 1fr); }
+.workspace-home { width: 100%; min-width: 0; }
+.workspace-home .home-shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.home-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 12px; align-items: start; }
+.home-overview > * { min-width: 0; }
 .home-pipeline-value dl { display: grid; gap: 10px; margin: 12px 0; }
 .home-pipeline-value dt { color: #4b625c; }
 .home-pipeline-value dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }

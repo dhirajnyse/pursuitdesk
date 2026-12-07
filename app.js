@@ -86432,18 +86432,19 @@ const state = {
     const followUpRows = showAssigned ? myWork.map(({ record }) => record) : due;
     const limit = state.homeWorkLimit || 6;
     return `
-      <section class="everyday-home ${state.view === "Home" ? "pilot-user-home" : ""}">
+      <section class="everyday-home workspace-home ${state.view === "Home" ? "pilot-user-home" : ""}">
         <header class="everyday-intro">
           <div><h1>Home</h1><p>${escapeHtml(state.data.company.name)}</p></div>
           ${canAccessView("Command") ? '<button class="ghost-btn" type="button" data-action="toggle-detailed-command">Command Center</button>' : ""}
         </header>
-        <div class="everyday-cards">
+        <div class="everyday-cards home-shortcuts">
           ${destinations.map(([view, description]) => `
             <button type="button" data-view="${view}"><strong>${view}</strong><span>${description}</span><span aria-hidden="true">→</span></button>
           `).join("")}
         </div>
-        ${canAccessView("Tenders") ? renderHomePipelineValue(records) : ""}
-        <section class="everyday-deadlines">
+        <div class="home-overview">
+          ${canAccessView("Tenders") ? renderHomePipelineValue(records) : ""}
+          <section class="everyday-deadlines">
           <div class="mode-toggle home-work-tabs" role="group" aria-label="Choose work to review">
             <button type="button" data-action="home-work-mode" data-mode="deadlines" aria-pressed="${!showAssigned}">Deadlines</button>
             <button type="button" data-action="home-work-mode" data-mode="assigned" aria-pressed="${showAssigned}">My work <span>(${myWork.length})</span></button>
@@ -86456,7 +86457,8 @@ const state = {
             </button></li>`).join("")}</ul>` : `<p>${showAssigned ? "No open records assigned to you." : "No upcoming or overdue deadlines."}</p>`}
           ${followUpRows.length > limit ? '<button class="ghost-btn" type="button" data-action="home-work-more">Show more records</button>' : ""}
           ${canAccessView("Reminders") ? '<button class="ghost-btn" type="button" data-view="Reminders">Open reminders</button>' : ""}
-        </section>
+          </section>
+        </div>
       </section>`;
   }
 
