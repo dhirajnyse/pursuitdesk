@@ -1,5 +1,7 @@
 FROM node:24-bookworm-slim
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 COPY app.js styles.css ./
 COPY assets/pursuitdesk-mark.svg assets/pursuitdesk-logo-3d.svg ./assets/
 COPY pilot/cli.mjs pilot/server.mjs pilot/workspace.mjs pilot/csv.mjs ./pilot/

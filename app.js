@@ -13533,7 +13533,7 @@
   const ACCESS_MODEL_VERSION = 57;
   const BILLING_TERMS = ["Monthly", "Annual"];
   const IMPORT_COLUMNS = ["type", "reference", "client", "title", "category", "status", "startDate", "endDate", "valueText", "owner", "sourceSheet"];
-  const TENDER_CSV_COLUMNS = [...IMPORT_COLUMNS, "notes"];
+  const TENDER_WORKBOOK_COLUMNS = [...IMPORT_COLUMNS, "notes"];
   const ADMIN_ONLY_SECTION_KEYS = ["membership", "pitch", "buildPhase"];
   const ADMIN_TOOL_VIEWS = [
     { key: "pitch", label: "Pilot Pitch", view: "Pilot Pitch", note: "Buyer one-pager, pilot proof, and sales close flow.", tone: "green", href: "#pilot-pitch" },
@@ -17993,8 +17993,11 @@ const state = {
   }
 
   function downloadImportTemplate() {
-    const columns = connectedWorkspace ? TENDER_CSV_COLUMNS : IMPORT_COLUMNS;
-    const blob = new Blob([`${columns.join(",")}\n`], { type: "text/csv;charset=utf-8" });
+    if (connectedWorkspace) {
+      downloadTenderWorkbook("pursuitdesk-import-template.xlsx");
+      return;
+    }
+    const blob = new Blob([`${IMPORT_COLUMNS.join(",")}\n`], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "pursuitdesk-import-template.csv";
@@ -18002,8 +18005,42 @@ const state = {
     URL.revokeObjectURL(link.href);
   }
 
-  function readImportFile(file) {
+  async function readImportFile(file, input) {
     if (!file) return;
+    if (connectedWorkspace && /\.xlsx$/i.test(file.name)) {
+      state.importPreview = null;
+      const panel = input.closest(".everyday-import, .import-studio");
+      const commit = panel?.querySelector('[data-action="commit-import"]');
+      if (commit) commit.disabled = true;
+      panel?.querySelector(".import-preview-panel")?.remove();
+      const originalText = state.importText;
+      const currentUpload = () => input.isConnected && input.files[0] === file && state.importText === originalText;
+      try {
+        if (file.size > 10 * 1024 * 1024) throw new Error("Choose an Excel file of 10 MB or less.");
+        const workbook = await createExcelWorkbook();
+        await workbook.xlsx.load(await file.arrayBuffer());
+        const sheet = workbook.worksheets[0];
+        if (!sheet?.rowCount) throw new Error("The first worksheet is empty.");
+        if (sheet.rowCount > 2001 || sheet.columnCount > 64) throw new Error("Import up to 2,000 records and 64 columns at a time.");
+        const rows = [];
+        sheet.eachRow((row) => {
+          const cells = Array.from({ length: sheet.columnCount }, (_, index) => {
+            const cell = row.getCell(index + 1);
+            const value = cell.value;
+            if (value instanceof Date) return csvCell(value.toISOString().slice(0, 10));
+            if (cell.formula) throw new Error("Replace formulas with their values before importing.");
+            return csvCell(cell.text);
+          });
+          rows.push(cells.join(","));
+        });
+        if (currentUpload()) previewImportText(rows.join("\n"));
+      } catch (error) {
+        if (!currentUpload()) return;
+        state.importMessage = error.message || "Could not read this Excel file. Use the template and save it as .xlsx.";
+        render();
+      }
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || "");
@@ -119146,10 +119183,10 @@ const state = {
             <p>Paste CSV or Excel-copied rows, preview every line, then route clean data into operational tracker, commercial vault, governance evidence, and workflow actions before the team trusts the data.</p>
             <div class="import-actions">
               <button class="secondary-btn" type="button" data-action="load-import-sample">Load sample</button>
-              <button class="ghost-btn" type="button" data-action="download-import-template">Template CSV</button>
+              <button class="ghost-btn" type="button" data-action="download-import-template">${connectedWorkspace ? "Excel template" : "Template CSV"}</button>
               <label class="ghost-btn import-file-button">
                 Upload CSV
-                <input type="file" accept=".csv,.txt,.tsv" data-import-file>
+                <input type="file" accept="${connectedWorkspace ? ".xlsx," : ""}.csv,.txt,.tsv" data-import-file>
               </label>
             </div>
           </div>
@@ -119384,10 +119421,10 @@ const state = {
           <div class="info-head"><h2>${tenderOnly ? "Import Tenders &amp; EOIs" : "Import records"}</h2>
             <button class="ghost-btn" type="button" data-action="toggle-import-analysis">Data checks</button>
           </div>
-          <p>${tenderOnly ? "Upload a CSV to preview it, or paste rows from Excel and choose Preview rows. Use EOI or RFT (Tender) in the type column." : "Upload a CSV or paste rows copied from Excel. Preview the rows before importing."}</p>
+          <p>${tenderOnly ? "Upload an Excel workbook to preview its first sheet. Use EOI or RFT (Tender) in the type column. CSV uploads and pasted rows also work." : "Upload Excel or CSV, or paste rows copied from Excel. Preview the rows before importing."}</p>
           <div class="import-actions">
-            <label class="ghost-btn import-file-button">Upload CSV<input type="file" aria-label="Upload CSV" accept=".csv,.txt,.tsv" data-import-file></label>
-            <button class="ghost-btn" type="button" data-action="download-import-template">Download template</button>
+            <label class="ghost-btn import-file-button">Upload file<input type="file" aria-label="Upload Excel or CSV" accept=".xlsx,.csv,.txt,.tsv" data-import-file></label>
+            <button class="ghost-btn" type="button" data-action="download-import-template">Excel template</button>
           </div>
           <label for="importCsvText">Paste rows</label>
           <textarea id="importCsvText" class="import-textarea" data-import-text spellcheck="false" rows="7" placeholder="Paste rows with column headings">${escapeHtml(state.importText)}</textarea>
@@ -149594,8 +149631,8 @@ const state = {
               </div>` : ""}
               ${!everyday || !state.detailCollapsed ? `<button class="ghost-btn" type="button" data-action="toggle-detail">${state.detailCollapsed ? "Show detail" : "Close details"}</button>` : ""}
               ${!everyday || canEdit() ? `<button class="secondary-btn" type="button" data-action="add" ${canEdit() ? "" : "disabled"}>${everyday ? (isProjectSection() ? "New project" : state.filters.type === "EOI" ? "New EOI" : "New tender") : "New"}</button>` : ""}
-              ${everyday && isTenderSection() && canEdit() && canAccessView("Import") ? '<button class="ghost-btn" type="button" data-view="Import">Import CSV</button>' : ""}
-              <button class="ghost-btn" type="button" data-action="export">${everyday && isTenderSection() ? "Export Tenders &amp; EOIs" : everyday ? "Export CSV" : "Export"}</button>
+              ${everyday && isTenderSection() && canEdit() && canAccessView("Import") ? '<button class="ghost-btn" type="button" data-view="Import">Import Excel</button>' : ""}
+              <button class="ghost-btn" type="button" data-action="export">${everyday && isTenderSection() ? "Export Excel" : everyday ? "Export CSV" : "Export"}</button>
             </div>
           </section>
 
@@ -151646,10 +151683,49 @@ const state = {
     render();
   }
 
-  function exportCsv() {
-    const combined = connectedWorkspace && isTenderSection();
-    const rows = combined ? sortTrackerRecords(sectionRecords()) : filterRecords();
-    const columns = combined ? TENDER_CSV_COLUMNS : isOperationalTrackerSection()
+  async function createExcelWorkbook() {
+    await import("/workspace/exceljs.min.js");
+    return new window.ExcelJS.Workbook();
+  }
+
+  async function downloadTenderWorkbook(filename, records = []) {
+    try {
+      const workbook = await createExcelWorkbook();
+      const sheet = workbook.addWorksheet("Tenders and EOIs", { views: [{ state: "frozen", ySplit: 1 }] });
+      sheet.columns = TENDER_WORKBOOK_COLUMNS.map((column) => ({
+        header: column,
+        width: column === "title" || column === "notes" ? 40 : 17,
+        style: { numFmt: ["startDate", "endDate"].includes(column) ? "dd mmm yyyy" : "@" },
+      }));
+      sheet.autoFilter = { from: "A1", to: { row: records.length + 1, column: TENDER_WORKBOOK_COLUMNS.length } };
+      sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF5148BB" } };
+      for (const record of records) {
+        sheet.addRow(TENDER_WORKBOOK_COLUMNS.map((column) => {
+          if (column === "valueText" || column === "sourceSheet") return "";
+          if (column === "type" && record.type === "Tender") return "RFT";
+          const value = String(record[column] ?? "");
+          if (["startDate", "endDate"].includes(column) && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            const date = new Date(`${value}T00:00:00Z`);
+            if (Number.isFinite(date.valueOf()) && date.toISOString().startsWith(value)) return date;
+          }
+          return value;
+        }));
+      }
+      const buffer = await workbook.xlsx.writeBuffer();
+      downloadRecordFile(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), filename);
+    } catch {
+      window.alert("Could not create the Excel workbook. Refresh the workspace and try again.");
+    }
+  }
+
+  function exportTracker() {
+    if (connectedWorkspace && isTenderSection()) {
+      downloadTenderWorkbook("pursuitdesk-tenders-and-eois.xlsx", sortTrackerRecords(sectionRecords()));
+      return;
+    }
+    const rows = filterRecords();
+    const columns = isOperationalTrackerSection()
       ? [
           "type",
           "reference",
@@ -151681,10 +151757,7 @@ const state = {
       ...rows.map((record) =>
         columns
           .map((column) => {
-            const value = combined && ["valueText", "sourceSheet"].includes(column) ? ""
-              : combined && column === "type" && record.type === "Tender" ? "RFT"
-              : record[column];
-            const text = String(value ?? "");
+            const text = String(record[column] ?? "");
             const safeText = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
             return `"${safeText.replaceAll('"', '""')}"`;
           })
@@ -151692,10 +151765,14 @@ const state = {
       ),
     ];
     const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8" });
+    downloadRecordFile(blob, "pursuitdesk-export.csv");
+  }
+
+  function downloadRecordFile(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = combined ? "pursuitdesk-tenders-and-eois.csv" : "pursuitdesk-export.csv";
+    link.download = filename;
     link.hidden = true;
     document.body.append(link);
     link.click();
@@ -159637,7 +159714,7 @@ const state = {
       addRecord();
       if (connectedWorkspace && canEdit()) app.querySelector('#everydayRecordForm [name="title"]')?.focus();
     }
-    if (action === "export") exportCsv();
+    if (action === "export") exportTracker();
     if (action === "export-insights") exportInsightsPack();
     if (action === "export-dispatch") exportInsightDispatch();
     if (action === "export-minutes") exportInsightMinutes();
@@ -159959,7 +160036,7 @@ const state = {
       return;
     }
     if (event.target.matches("[data-import-file]")) {
-      readImportFile(event.target.files?.[0]);
+      readImportFile(event.target.files?.[0], event.target);
       return;
     }
     if (filter && filter !== "search") {

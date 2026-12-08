@@ -12,9 +12,10 @@ The full record schema preserves tender values, agreements, LOAs, negotiation ro
 
 ## Run locally on Windows
 
-Use Node.js 24. The pilot has no dependency installation step. In PowerShell, from the repository folder:
+Use Node.js 24. In PowerShell, from the repository folder:
 
 ```powershell
+npm ci
 $env:PILOT_ADMIN_PASSWORD = Read-Host 'Choose an administrator password of at least 12 characters' -MaskInput
 npm run pilot:setup -- --company 'Example Company' --email 'admin@example.test' --name 'Pilot Admin'
 Remove-Item Env:PILOT_ADMIN_PASSWORD
@@ -33,7 +34,7 @@ On Windows the default database location is `%LOCALAPPDATA%\PursuitDesk\Pilot`. 
 4. Remove the viewer's access in Membership and check that the existing viewer session loses access. Change a password using the connection bar, then verify old sessions are ended.
 5. Back up the database, open the copy in a separate test instance, and verify that the register and account roles match. Use a separate staging directory for this drill.
 
-Use the original Import Studio template for CSV or tab-separated spreadsheet rows. Excel can save an individual sheet as CSV, or you can copy and paste a range with column headings. Required import fields are `type`, `reference`, `client`, and `title`. The original importer also supports category, status, dates, value, owner, notes, and source trace columns. Dates accept YYYY-MM-DD or day/month/year. The preview identifies duplicate references. Existing historical rows keep their original references, including repeated labels, and their distinct row IDs.
+Use the Excel template from Import for a shared `.xlsx` workbook. Enter `EOI` or `RFT` in the `type` column, then upload the workbook to preview its first sheet. The Tender sheet exports both types together in the same workbook format. CSV and tab-separated uploads and pasted rows also work. Required import fields are `type`, `reference`, `client`, and `title`. Use a category from the workspace list. The preview identifies duplicate references.
 
 The connection bar shows Saving or All changes saved. If another user saves first, the server rejects an outdated version. Keep a copy of the unsaved changes before choosing Reload latest. Saving from an access preview is disabled.
 

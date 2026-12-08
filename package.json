@@ -12,5 +12,8 @@
     "pilot:backup": "node pilot/cli.mjs backup",
     "pilot:verify-backup": "node pilot/cli.mjs verify-backup",
     "pilot:test": "node --test pilot/*.test.mjs"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0"
   }
 }

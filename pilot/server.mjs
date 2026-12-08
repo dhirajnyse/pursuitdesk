@@ -409,6 +409,7 @@ export function createPilotServer({ db, publicDir, secureCookies = false, public
   if (workspaceRoot) {
     connectedFiles.set('/workspace/app.js', [join(workspaceRoot, 'app.js'), 'text/javascript; charset=utf-8']);
     connectedFiles.set('/workspace/styles.css', [join(workspaceRoot, 'styles.css'), 'text/css; charset=utf-8']);
+    connectedFiles.set('/workspace/exceljs.min.js', [join(workspaceRoot, 'node_modules', 'exceljs', 'dist', 'exceljs.min.js'), 'text/javascript; charset=utf-8']);
     for (const asset of ['pursuitdesk-mark.svg', 'pursuitdesk-logo-3d.svg']) {
       connectedFiles.set(`/workspace/assets/${asset}`, [join(workspaceRoot, 'assets', asset), 'image/svg+xml']);
     }
