@@ -13536,6 +13536,7 @@
   const IMPORT_COLUMNS = ["type", "reference", "client", "title", "category", "status", "startDate", "endDate", "valueText", "owner", "sourceSheet"];
   const TENDER_WORKBOOK_COLUMNS = [...IMPORT_COLUMNS, "notes"];
   const WORKBOOK_IMPORT_ROW_LIMIT = 2000;
+  const OPEN_SHEET_MENU_SELECTOR = ".tender-sheet-shell :is(.everyday-nav-group, .workspace-account-menu)[open]";
   const ADMIN_ONLY_SECTION_KEYS = ["membership", "pitch", "buildPhase"];
   const ADMIN_TOOL_VIEWS = [
     { key: "pitch", label: "Pilot Pitch", view: "Pilot Pitch", note: "Buyer one-pager, pilot proof, and sales close flow.", tone: "green", href: "#pilot-pitch" },
@@ -152246,6 +152247,9 @@ const state = {
 
   document.addEventListener("click", (event) => {
     if (!connectedWorkspace) return;
+    app.querySelectorAll(OPEN_SHEET_MENU_SELECTOR).forEach((menu) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
     const trigger = event.target.closest("[data-action], [data-view], [data-density], [data-tracker-mode], [data-quick-status]");
     if (!trigger) return;
     const item = recordFormHasEdits() ? "record" : intakeFormHasEdits() ? "request" : "";
@@ -160032,6 +160036,15 @@ const state = {
       state.quickSearch = "";
       render();
       return;
+    }
+    if (event.key === "Escape") {
+      const menu = app.querySelector(OPEN_SHEET_MENU_SELECTOR);
+      if (menu) {
+        event.preventDefault();
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+        return;
+      }
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && state.user) {
       event.preventDefault();
