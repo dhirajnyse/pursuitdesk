@@ -13534,6 +13534,7 @@
   const BILLING_TERMS = ["Monthly", "Annual"];
   const IMPORT_COLUMNS = ["type", "reference", "client", "title", "category", "status", "startDate", "endDate", "valueText", "owner", "sourceSheet"];
   const TENDER_WORKBOOK_COLUMNS = [...IMPORT_COLUMNS, "notes"];
+  const WORKBOOK_IMPORT_ROW_LIMIT = 2000;
   const ADMIN_ONLY_SECTION_KEYS = ["membership", "pitch", "buildPhase"];
   const ADMIN_TOOL_VIEWS = [
     { key: "pitch", label: "Pilot Pitch", view: "Pilot Pitch", note: "Buyer one-pager, pilot proof, and sales close flow.", tone: "green", href: "#pilot-pitch" },
@@ -18021,7 +18022,7 @@ const state = {
         await workbook.xlsx.load(await file.arrayBuffer());
         const sheet = workbook.worksheets[0];
         if (!sheet?.rowCount) throw new Error("The first worksheet is empty.");
-        if (sheet.rowCount > 2001 || sheet.columnCount > 64) throw new Error("Import up to 2,000 records and 64 columns at a time.");
+        if (sheet.rowCount > WORKBOOK_IMPORT_ROW_LIMIT + 1 || sheet.columnCount > 64) throw new Error("Import up to 2,000 records and 64 columns at a time.");
         const rows = [];
         sheet.eachRow((row) => {
           const cells = Array.from({ length: sheet.columnCount }, (_, index) => {
@@ -151691,7 +151692,10 @@ const state = {
   async function downloadTenderWorkbook(filename, records = []) {
     try {
       const workbook = await createExcelWorkbook();
-      const sheet = workbook.addWorksheet("Tenders and EOIs", { views: [{ state: "frozen", ySplit: 1 }] });
+      const sheet = workbook.addWorksheet("Tenders and EOIs", {
+        views: [{ state: "frozen", ySplit: 1 }],
+        pageSetup: { orientation: "landscape", paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+      });
       sheet.columns = TENDER_WORKBOOK_COLUMNS.map((column) => ({
         header: column,
         width: column === "title" || column === "notes" ? 40 : 17,
@@ -151700,6 +151704,16 @@ const state = {
       sheet.autoFilter = { from: "A1", to: { row: records.length + 1, column: TENDER_WORKBOOK_COLUMNS.length } };
       sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
       sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF5148BB" } };
+      const lastTypeRow = Math.max(WORKBOOK_IMPORT_ROW_LIMIT, records.length) + 1;
+      sheet.dataValidations.add(`A2:A${lastTypeRow}`, {
+        type: "list",
+        allowBlank: true,
+        formulae: ['"RFT,EOI"'],
+        showErrorMessage: true,
+        errorStyle: "stop",
+        errorTitle: "Choose a record type",
+        error: "Select RFT or EOI from the list.",
+      });
       for (const record of records) {
         sheet.addRow(TENDER_WORKBOOK_COLUMNS.map((column) => {
           if (column === "valueText" || column === "sourceSheet") return "";
