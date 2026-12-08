@@ -1,15 +1,15 @@
 :root {
   font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
-  color: #182740;
-  background: #f4f6f8;
-  --ink: #182740;
-  --navy: #102543;
-  --navy-deep: #0b1a30;
-  --muted: #52627a;
-  --line: #dce2ea;
-  --focus: #1765a5;
-  --accent: #17615d;
-  --accent-dark: #104c49;
+  color: #251c3c;
+  background: #f6f4fc;
+  --ink: #251c3c;
+  --navy: #31275a;
+  --navy-deep: #221b43;
+  --muted: #625775;
+  --line: #ded8ef;
+  --focus: #574dc2;
+  --accent: #5148bb;
+  --accent-dark: #3a317f;
 }
 
 * { box-sizing: border-box; }
@@ -56,7 +56,7 @@ p, small { color: var(--muted); }
   min-width: 0;
   padding: clamp(2rem, 6vw, 6rem);
   color: #d3e7eb;
-  background: radial-gradient(ellipse at 90% 90%, #154c55, transparent 60%), var(--navy-deep);
+  background: linear-gradient(120deg, #4b52ca, #7e46ab);
 }
 .sign-in-brand h1 { color: #fff; font-size: clamp(2.65rem, 6vw, 5.4rem); margin: .55rem 0 .85rem; max-width: 12ch; }
 .sign-in-brand p { color: #d3e7eb; max-width: 32ch; }
@@ -85,26 +85,26 @@ p, small { color: var(--muted); }
 }
 .company-name { padding: 0 .2rem .95rem; border-bottom: 1px solid #314056; overflow-wrap: anywhere; color: #b9c8d9; font-size: .86rem; }
 .sidebar nav { display: grid; gap: .25rem; }
-.sidebar nav button { justify-content: flex-start; color: #dce9f0; border-color: transparent; background: transparent; }
+.sidebar nav button { justify-content: flex-start; color: #ede6fa; border-color: transparent; background: transparent; }
 .sidebar nav button span { min-width: 1.2rem; text-align: center; }
-.sidebar nav button:hover { background: #182d49; }
-.sidebar nav [aria-current="page"] { border-color: #367178; background: #18434a; color: #fff; }
+.sidebar nav button:hover { background: #3b306c; }
+.sidebar nav [aria-current="page"] { border-color: #8672cf; background: #543d8f; color: #fff; }
 .sidebar :focus-visible { outline-color: #9ddbc8; }
 .account { display: grid; gap: .6rem; margin-top: auto; border-top: 1px solid #314056; padding-top: 1rem; }
 .account div { display: grid; gap: .15rem; overflow-wrap: anywhere; }
 .account span { color: #b9c8d9; font-size: .82rem; }
 .account .account-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
-.account .quiet { min-height: 2.25rem; padding: .35rem .6rem; color: #eaf5f7; border-color: #65768b; background: transparent; font-size: .78rem; }
-.account .quiet:hover { background: #182d49; }
+.account .quiet { min-height: 2.25rem; padding: .35rem .6rem; color: #f1eafa; border-color: #65768b; background: transparent; font-size: .78rem; }
+.account .quiet:hover { background: #3b306c; }
 .content { min-width: 0; max-width: 115rem; padding: clamp(1rem, 3.6vw, 3.25rem); }
 .page-header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.65rem; }
 .page-header h1 { margin: .26rem 0 .55rem; }
-.notice { border: 1px solid #a9cdc6; margin-bottom: 1rem; padding: .7rem 1rem; background: #eaf7f3; color: #164d47; border-radius: .55rem; }
+.notice { border: 1px solid #d9cbee; margin-bottom: 1rem; padding: .7rem 1rem; background: #f1ecfd; color: #44366b; border-radius: .55rem; }
 .notice[data-kind="error"], .form-error { color: #9b272b; }
 .notice[data-kind="error"] { background: #fff0ee; border-color: #e7b6b6; }
 .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .88rem; margin-bottom: 1.15rem; }
 .stage-card { display: grid; justify-content: start; gap: .35rem; padding: .95rem 1rem; text-align: left; white-space: normal; border-color: var(--line); }
-.stage-card[aria-pressed="true"] { background: #eaf7f3; border-color: #397b72; }
+.stage-card[aria-pressed="true"] { background: #f1ecfd; border-color: #6552b3; }
 .stage-card span { font-size: .85rem; color: var(--muted); }
 .stage-card strong { font-size: 1.85rem; line-height: 1.2; }
 
@@ -140,8 +140,8 @@ textarea { resize: vertical; }
 .help { color: var(--muted); font-size: .87rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .actions.end { justify-content: flex-end; }
-dialog { max-height: calc(100dvh - 2rem); width: min(40rem, calc(100% - 2rem)); padding: 0; border: 1px solid var(--line); border-radius: .9rem; color: var(--ink); box-shadow: 0 1rem 3.5rem #0b1a3040; }
-dialog::backdrop { background: #0b1a3080; }
+dialog { max-height: calc(100dvh - 2rem); width: min(40rem, calc(100% - 2rem)); padding: 0; border: 1px solid var(--line); border-radius: .9rem; color: var(--ink); box-shadow: 0 1rem 3.5rem #221b4340; }
+dialog::backdrop { background: #221b4380; }
 dialog form { display: grid; gap: .95rem; padding: clamp(1rem, 3.5vw, 1.6rem); }
 .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .icon-button { padding: 0; min-height: 2.3rem; min-width: 2.3rem; font-size: 1.5rem; line-height: 1; }

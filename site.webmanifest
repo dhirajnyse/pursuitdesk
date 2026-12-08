@@ -4,12 +4,12 @@
   "description": "Tender and opportunity workspace for EOI, tender, project, and pursuit tracking.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f6f8f5",
-  "theme_color": "#1f6f5f",
+  "background_color": "#f6f4fc",
+  "theme_color": "#5148bb",
   "icons": [
     {
-      "src": "assets/favicon.svg",
-      "sizes": "128x128",
+      "src": "assets/pursuitdesk-mark.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     }

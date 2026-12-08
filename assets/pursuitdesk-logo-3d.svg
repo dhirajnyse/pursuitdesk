@@ -3,47 +3,47 @@
   <desc id="desc">A corporate 3D PD monogram above the PursuitDesk wordmark.</desc>
   <defs>
     <linearGradient id="deep" x1="240" y1="145" x2="690" y2="540" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#123D38"/>
-      <stop offset=".56" stop-color="#0E6F63"/>
-      <stop offset="1" stop-color="#06231F"/>
+      <stop stop-color="#463479"/>
+      <stop offset=".56" stop-color="#573e8f"/>
+      <stop offset="1" stop-color="#21163b"/>
     </linearGradient>
     <linearGradient id="face" x1="245" y1="112" x2="685" y2="500" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#35C5B0"/>
-      <stop offset=".56" stop-color="#0D7D6F"/>
-      <stop offset="1" stop-color="#0B3B36"/>
+      <stop stop-color="#7778ee"/>
+      <stop offset=".56" stop-color="#6950c2"/>
+      <stop offset="1" stop-color="#854cb4"/>
     </linearGradient>
     <linearGradient id="cream" x1="230" y1="110" x2="520" y2="470" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#DDE6DF"/>
+      <stop offset="1" stop-color="#e4ddf4"/>
     </linearGradient>
     <filter id="softShadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="20" stdDeviation="22" flood-color="#061B19" flood-opacity=".28"/>
+      <feDropShadow dx="0" dy="20" stdDeviation="22" flood-color="#21163b" flood-opacity=".28"/>
     </filter>
     <filter id="letterShadow" x="-10%" y="-20%" width="120%" height="150%">
-      <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#061B19" flood-opacity=".28"/>
+      <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#21163b" flood-opacity=".28"/>
     </filter>
   </defs>
   <rect width="960" height="760" fill="#FFFFFF"/>
-  <ellipse cx="480" cy="585" rx="300" ry="42" fill="#0B211F" opacity=".08"/>
+  <ellipse cx="480" cy="585" rx="300" ry="42" fill="#2b1d52" opacity=".08"/>
   <g filter="url(#softShadow)">
     <g transform="translate(24 30)" opacity=".95">
       <path d="M218 142h238c89 0 153 59 153 143s-64 143-153 143H336v105H218V142Zm118 103v80h111c26 0 44-15 44-40s-18-40-44-40H336Z" fill="url(#deep)"/>
-      <path d="M573 178h50c95 0 167 73 167 165s-72 165-167 165H514V399h104c31 0 56-25 56-56s-25-56-56-56h-45V178Z" fill="#051D1A"/>
-      <rect x="218" y="414" width="62" height="62" rx="9" fill="#CBD8D2"/>
-      <rect x="295" y="414" width="62" height="62" rx="9" fill="#76B9AC"/>
-      <rect x="372" y="414" width="62" height="62" rx="9" fill="#9D6A1C"/>
+      <path d="M573 178h50c95 0 167 73 167 165s-72 165-167 165H514V399h104c31 0 56-25 56-56s-25-56-56-56h-45V178Z" fill="#251748"/>
+      <rect x="218" y="414" width="62" height="62" rx="9" fill="#cfc4e6"/>
+      <rect x="295" y="414" width="62" height="62" rx="9" fill="#a38ccc"/>
+      <rect x="372" y="414" width="62" height="62" rx="9" fill="#572987"/>
     </g>
     <g>
       <path d="M218 118h238c89 0 153 59 153 143s-64 143-153 143H336v105H218V118Zm118 103v80h111c26 0 44-15 44-40s-18-40-44-40H336Z" fill="url(#cream)"/>
       <path d="M573 154h50c95 0 167 73 167 165s-72 165-167 165H514V375h104c31 0 56-25 56-56s-25-56-56-56h-45V154Z" fill="url(#face)"/>
-      <rect x="218" y="390" width="62" height="62" rx="9" fill="#F7F8F3"/>
-      <rect x="295" y="390" width="62" height="62" rx="9" fill="#DDF4EE"/>
-      <rect x="372" y="390" width="62" height="62" rx="9" fill="#C98216"/>
+      <rect x="218" y="390" width="62" height="62" rx="9" fill="#faf7ff"/>
+      <rect x="295" y="390" width="62" height="62" rx="9" fill="#efe5ff"/>
+      <rect x="372" y="390" width="62" height="62" rx="9" fill="#7945aa"/>
       <path d="m389 419 23 22 48-54" fill="none" stroke="#FFFFFF" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
   </g>
   <g filter="url(#letterShadow)">
-    <text x="480" y="655" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="102" font-weight="900" fill="#11211E">Pursuit<tspan fill="#0D7D6F">Desk</tspan></text>
-    <text x="480" y="706" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="800" fill="#61706A">FROM OPPORTUNITY TO DELIVERY</text>
+    <text x="480" y="655" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="102" font-weight="900" fill="#261d3d">Pursuit<tspan fill="#6950c2">Desk</tspan></text>
+    <text x="480" y="706" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="800" fill="#645679">FROM OPPORTUNITY TO DELIVERY</text>
   </g>
 </svg>
