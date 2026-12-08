@@ -13536,7 +13536,7 @@
   const IMPORT_COLUMNS = ["type", "reference", "client", "title", "category", "status", "startDate", "endDate", "valueText", "owner", "sourceSheet"];
   const TENDER_WORKBOOK_COLUMNS = [...IMPORT_COLUMNS, "notes"];
   const WORKBOOK_IMPORT_ROW_LIMIT = 2000;
-  const OPEN_SHEET_MENU_SELECTOR = ".tender-sheet-shell :is(.everyday-nav-group, .workspace-account-menu)[open]";
+  const OPEN_WORKSPACE_MENU_SELECTOR = ".everyday-workspace :is(.everyday-nav-group, .workspace-account-menu)[open]";
   const ADMIN_ONLY_SECTION_KEYS = ["membership", "pitch", "buildPhase"];
   const ADMIN_TOOL_VIEWS = [
     { key: "pitch", label: "Pilot Pitch", view: "Pilot Pitch", note: "Buyer one-pager, pilot proof, and sales close flow.", tone: "green", href: "#pilot-pitch" },
@@ -15896,7 +15896,7 @@ const state = {
         <div class="side-rail-scroll">
           ${groups
             .map((group) => connectedWorkspace && group.label !== "Daily work" ? `
-              <details class="side-rail-group everyday-nav-group" ${group.views.includes(state.view) ? "open" : ""}>
+              <details class="side-rail-group everyday-nav-group${group.views.includes(state.view) ? " contains-current" : ""}">
                 <summary>${escapeHtml(group.label)}</summary>
                 <div class="side-rail-group-links">${group.items.join("")}</div>
               </details>
@@ -16999,7 +16999,7 @@ const state = {
           ? "Manage launch pricing, seats, subscription packaging, and the upgrade path from demo workspace to paid company plan."
         : `${records.length} records in view. Track references, clients, owners, dates, categories, and status without losing the spreadsheet speed.`;
     app.innerHTML = `
-      <div class="shell shell-rail-${escapeHtml(state.navRailSide)} ${connectedWorkspace ? "everyday-workspace" : ""} ${connectedWorkspace && isTenderSection() && state.trackerMode === "Sheet" ? "tender-sheet-shell" : ""}">
+      <div class="shell ${connectedWorkspace ? "everyday-workspace" : `shell-rail-${escapeHtml(state.navRailSide)}`} ${connectedWorkspace && isTenderSection() && state.trackerMode === "Sheet" ? "tender-sheet-shell" : ""}">
         ${renderSideNavigation(company)}
         <div class="workspace-frame">
         <header class="topbar">
@@ -152247,7 +152247,7 @@ const state = {
 
   document.addEventListener("click", (event) => {
     if (!connectedWorkspace) return;
-    app.querySelectorAll(OPEN_SHEET_MENU_SELECTOR).forEach((menu) => {
+    app.querySelectorAll(OPEN_WORKSPACE_MENU_SELECTOR).forEach((menu) => {
       if (!menu.contains(event.target)) menu.open = false;
     });
     const trigger = event.target.closest("[data-action], [data-view], [data-density], [data-tracker-mode], [data-quick-status]");
@@ -160038,7 +160038,7 @@ const state = {
       return;
     }
     if (event.key === "Escape") {
-      const menu = app.querySelector(OPEN_SHEET_MENU_SELECTOR);
+      const menu = app.querySelector(OPEN_WORKSPACE_MENU_SELECTOR);
       if (menu) {
         event.preventDefault();
         menu.open = false;

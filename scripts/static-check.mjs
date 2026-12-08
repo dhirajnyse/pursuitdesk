@@ -1681,7 +1681,7 @@ assert(app.includes("Side Rail Workspace Shell"), "Side Rail Workspace Shell rel
 assert(app.includes("SIDE_RAIL_GROUPS"), "app.js is missing side rail groups.");
 assert(app.includes("function renderSideNavigation"), "app.js is missing the side navigation renderer.");
 assert(app.includes("function renderRoomsTopUtility"), "app.js is missing the top Rooms utility renderer.");
-assert(app.includes('shell shell-rail-${escapeHtml(state.navRailSide)}'), "app.js is missing the side rail shell class.");
+assert(app.includes('connectedWorkspace ? "everyday-workspace" : `shell-rail-${escapeHtml(state.navRailSide)}`'), "app.js is missing the connected or demo navigation layout.");
 assert(app.includes('navRailSide: initialUiPrefs.navRailSide === "right" ? "right" : "left"'), "app.js is missing side rail preference memory.");
 assert(app.includes('action === "toggle-nav-rail-side"'), "app.js is missing the side rail toggle action.");
 assert(app.includes("Rail: ${state.navRailSide === \"right\" ? \"Right\" : \"Left\"}"), "app.js is missing the side rail toggle label.");
