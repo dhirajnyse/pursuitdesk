@@ -21,6 +21,7 @@
     "Active",
     "Ongoing",
     "Submitted",
+    "Negotiation",
     "Pending",
     "Awarded",
     "Completed",
@@ -15557,6 +15558,7 @@ const state = {
 
   function statusClass(status) {
     const key = normalize(status).replaceAll(" ", "-");
+    if (key === "negotiation") return "status-ongoing";
     if (["active", "ongoing", "submitted", "pending"].includes(key)) return `status-${key}`;
     if (["awarded", "completed"].includes(key)) return `status-${key}`;
     if (["cancelled", "regret"].includes(key)) return `status-${key}`;
@@ -149881,7 +149883,7 @@ const state = {
 
   function renderCommandPanel(visibleRecords, counterRecords) {
     const attention = counterRecords.filter((record) =>
-      ["Active", "Pending", "Submitted", "Ongoing"].includes(record.status),
+      ["Active", "Pending", "Submitted", "Ongoing", "Negotiation"].includes(record.status),
     ).length;
     const countStatus = (status) => counterRecords.filter((record) => record.status === status).length;
     const signalRows = isProjectSection()
@@ -150294,7 +150296,7 @@ const state = {
         nextMove: "Add the reference number so search, audit, and handover stay clean.",
       };
     }
-    if (["Active", "Pending", "Submitted", "Ongoing"].includes(record.status)) {
+    if (["Active", "Pending", "Submitted", "Ongoing", "Negotiation"].includes(record.status)) {
       return {
         record,
         dueSort,
@@ -151710,8 +151712,8 @@ const state = {
       sheet.autoFilter = { from: "A1", to: { row: records.length + 1, column: TENDER_WORKBOOK_COLUMNS.length } };
       sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
       sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF5148BB" } };
-      const lastTypeRow = Math.max(WORKBOOK_IMPORT_ROW_LIMIT, records.length) + 1;
-      sheet.dataValidations.add(`A2:A${lastTypeRow}`, {
+      const lastEntryRow = Math.max(WORKBOOK_IMPORT_ROW_LIMIT, records.length) + 1;
+      sheet.dataValidations.add(`A2:A${lastEntryRow}`, {
         type: "list",
         allowBlank: true,
         formulae: ['"RFT,EOI"'],
@@ -151719,6 +151721,11 @@ const state = {
         errorStyle: "stop",
         errorTitle: "Choose a record type",
         error: "Select RFT or EOI from the list.",
+      });
+      sheet.dataValidations.add(`F2:F${lastEntryRow}`, {
+        type: "list",
+        allowBlank: true,
+        formulae: [`"${STATUS_OPTIONS.join(",")}"`],
       });
       for (const record of records) {
         sheet.addRow(TENDER_WORKBOOK_COLUMNS.map((column) => {
