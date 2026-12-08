@@ -15862,7 +15862,7 @@ const state = {
     const active = state.view === section.view;
     const label = connectedWorkspace && view === "Command" ? "Home" : navSectionLabel(section);
     return `
-      <button class="side-rail-link tone-${escapeHtml(roomNavTone(section.view))} ${active ? "active" : ""}" type="button" data-view="${escapeHtml(section.view)}" aria-label="${escapeHtml(label)}">
+      <button class="side-rail-link tone-${escapeHtml(roomNavTone(section.view))} ${active ? "active" : ""}" type="button" data-view="${escapeHtml(section.view)}" aria-label="${escapeHtml(label)}" ${active ? 'aria-current="page"' : ""}>
         <span>${escapeHtml(label)}</span>
         ${connectedWorkspace ? "" : `<small>${escapeHtml(roomNavNote(section.view))}</small>`}
       </button>
@@ -16998,7 +16998,7 @@ const state = {
           ? "Manage launch pricing, seats, subscription packaging, and the upgrade path from demo workspace to paid company plan."
         : `${records.length} records in view. Track references, clients, owners, dates, categories, and status without losing the spreadsheet speed.`;
     app.innerHTML = `
-      <div class="shell shell-rail-${escapeHtml(state.navRailSide)} ${connectedWorkspace ? "everyday-workspace" : ""}">
+      <div class="shell shell-rail-${escapeHtml(state.navRailSide)} ${connectedWorkspace ? "everyday-workspace" : ""} ${connectedWorkspace && isTenderSection() && state.trackerMode === "Sheet" ? "tender-sheet-shell" : ""}">
         ${renderSideNavigation(company)}
         <div class="workspace-frame">
         <header class="topbar">
@@ -159682,6 +159682,11 @@ const state = {
       state.newRecordDraft = null;
       state.detailCollapsed = !state.detailCollapsed;
       render();
+      if (state.detailCollapsed && state.selectedId) {
+        const sheet = app.querySelector(".tender-sheet-shell .workbench");
+        const openButtons = sheet?.querySelectorAll(`[data-action="select"][data-id="${CSS.escape(state.selectedId)}"]`);
+        Array.from(openButtons || []).find((item) => item.getClientRects().length)?.focus();
+      }
       return;
     }
     if (action === "print-report") {
@@ -159760,6 +159765,8 @@ const state = {
         syncViewRoute(state.view);
       }
       render();
+      const close = app.querySelector('.tender-sheet-shell .everyday-record [data-action="toggle-detail"]');
+      close?.focus({ preventScroll: window.matchMedia("(min-width: 1261px)").matches });
     }
     if (action === "toggle-detailed-command" && connectedWorkspace) {
       state.showDetailedCommand = !state.showDetailedCommand;

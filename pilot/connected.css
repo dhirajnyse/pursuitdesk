@@ -96,6 +96,71 @@ body { padding-bottom: 58px; }
   min-width: 0;
   overflow: visible;
 }
+.shell.tender-sheet-shell { display: block; }
+.tender-sheet-shell .side-rail {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 8px 14px;
+}
+.tender-sheet-shell .side-rail-brand {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 8px;
+}
+.tender-sheet-shell .side-rail-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  overflow: visible;
+  padding: 0;
+}
+.tender-sheet-shell .side-rail-group { flex: 0 0 auto; }
+.tender-sheet-shell .side-rail-group-label { display: none; }
+.tender-sheet-shell section.side-rail-group .side-rail-group-links {
+  display: flex;
+  flex-wrap: wrap;
+}
+.tender-sheet-shell .side-rail-link { width: auto; }
+.tender-sheet-shell .everyday-nav-group > summary {
+  padding: 9px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.tender-sheet-shell .everyday-nav-group[open] > summary { background: #ffffff1a; }
+.tender-sheet-shell .main { width: calc(100% - 28px); }
+.tender-sheet-shell .detail-head button { scroll-margin-top: 96px; }
+@media (min-width: 821px) {
+  .tender-sheet-shell .everyday-nav-group { position: relative; }
+  .tender-sheet-shell .everyday-nav-group > .side-rail-group-links {
+    position: absolute;
+    top: calc(100% + 4px);
+    inset-inline-end: 0;
+    z-index: 1;
+    min-width: max-content;
+    padding: 6px;
+    background: #302352;
+    border: 1px solid #665395;
+    border-radius: 8px;
+    box-shadow: 0 8px 20px #221b4340;
+  }
+}
+@media (min-width: 1261px) {
+  .tender-sheet-shell .tracker-layout:not(.detail-collapsed) {
+    grid-template-columns: 208px minmax(0, 1fr) clamp(430px, 33vw, 480px);
+  }
+  .tender-sheet-shell .tracker-simple:not(.detail-collapsed) {
+    grid-template-columns: minmax(0, 1fr) clamp(430px, 33vw, 480px);
+  }
+}
 .workspace-home { width: 100%; min-width: 0; }
 .workspace-home .home-shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
 .home-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 12px; align-items: start; }
