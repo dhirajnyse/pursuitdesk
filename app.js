@@ -151699,7 +151699,13 @@ const state = {
       sheet.columns = TENDER_WORKBOOK_COLUMNS.map((column) => ({
         header: column,
         width: column === "title" || column === "notes" ? 40 : 17,
-        style: { numFmt: ["startDate", "endDate"].includes(column) ? "dd mmm yyyy" : "@" },
+        style: {
+          numFmt: ["startDate", "endDate"].includes(column) ? "dd mmm yyyy" : "@",
+          alignment: {
+            vertical: "middle",
+            horizontal: ["status", "startDate", "endDate"].includes(column) ? "center" : undefined,
+          },
+        },
       }));
       sheet.autoFilter = { from: "A1", to: { row: records.length + 1, column: TENDER_WORKBOOK_COLUMNS.length } };
       sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
