@@ -112,7 +112,7 @@ function dateValue(value) {
     ? value : null;
 }
 
-export function previewImport(text, existingReferences = [], { tenderOnly = false } = {}) {
+export function previewImport(text, existingReferences = [], { tenderOnly = false, statuses = null } = {}) {
   if (typeof text !== "string" || !text.trim()) throw new Error("Paste or upload a CSV or tab-separated export.");
   if (Buffer.byteLength(text) > 512 * 1024) throw new Error("Import files must be no larger than 512 KiB.");
   const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
@@ -142,7 +142,13 @@ export function previewImport(text, existingReferences = [], { tenderOnly = fals
     if (tenderOnly && record.type === "Project") errors.push("Projects are disabled in this workspace.");
     if (!record.reference) errors.push("Reference is required.");
     if (!record.title) errors.push("Title is required.");
-    record.status ||= "Open";
+    if (statuses) {
+      const status = record.status
+        ? statuses.find((option) => option.toLowerCase() === record.status.toLowerCase())
+        : statuses.find((option) => option === (record.type === "Project" ? "Ongoing" : "Active")) || statuses[0];
+      if (status) record.status = status;
+      else errors.push("Choose a status from the workspace list.");
+    } else record.status ||= "Open";
     for (const [field, limit] of Object.entries(limits)) {
       if (record[field].length > limit) errors.push(`${field} exceeds ${limit} characters.`);
       const invalidControls = field === "notes"

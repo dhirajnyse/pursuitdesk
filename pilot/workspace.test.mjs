@@ -179,4 +179,18 @@ test('full workspace keeps original data and access rules while sharing records 
     intakeRequests: { upsert: [{ id: 'REQ-EOI', type: 'EOI', status: 'Approved', convertedRecordId: 'T-from-eoi' }] },
   });
   assert.equal((await snapshot(admin)).data.intakeRequests.find((item) => item.id === 'REQ-EOI').convertedRecordId, 'T-from-eoi');
+  full = await snapshot(admin);
+  await patch(operations.cookie, full.revision, { statuses: ['Negotiation'] }, 403);
+  await patch(admin, full.revision, { statuses: ['Negotiation', ' negotiation '] }, 400);
+  const previous = full.data.records.find((record) => record.id === 'T-new');
+  await patch(admin, full.revision, { statuses: ['Negotiation'] });
+  full = await snapshot(admin);
+  assert.deepEqual(full.data.statuses, ['Negotiation']);
+  assert.equal((await snapshot(otherAdmin)).data.statuses, null);
+  await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', status: 'Pending' }] } }, 400);
+  await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', title: 'Legacy status retained' }] } });
+  full = await snapshot(admin);
+  assert.equal(full.data.records.find((record) => record.id === 'T-new').status, previous.status);
+  await patch(operations.cookie, full.revision, { records: { upsert: [{ id: 'T-new', status: 'Negotiation' }] } });
+  assert.equal((await snapshot(admin)).data.records.find((record) => record.id === 'T-new').status, 'Negotiation');
 });

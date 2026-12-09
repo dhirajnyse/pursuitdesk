@@ -94,6 +94,7 @@
     }
     normalized.audit = asList(payload.audit);
     normalized.categories = asList(payload.categories);
+    normalized.statuses = asList(payload.statuses);
     normalized.tenderOnly = payload.tenderOnly === true;
     return {
       data: normalized,
@@ -159,6 +160,7 @@
     const intakeRequests = asList(data.intakeRequests);
     return structuredClone({
       categories: asList(data.categories),
+      statuses: asList(data.statuses),
       records: commercial ? records : records.map((record) => ({ ...record, ...commercialFields })),
       intakeRequests: commercial ? intakeRequests : intakeRequests.map((entry) => ({ ...entry, valueText: "" })),
       bidDecisions: asMap(data.bidDecisions),
@@ -198,6 +200,7 @@
   function collectChanges(from, to) {
     const out = {};
     if (!sameValue(from.categories, to.categories)) out.categories = to.categories;
+    if (!sameValue(from.statuses, to.statuses)) out.statuses = to.statuses;
     for (const key of rowCollections) {
       const change = rowChanges(from[key], to[key]);
       if (change) out[key] = change;

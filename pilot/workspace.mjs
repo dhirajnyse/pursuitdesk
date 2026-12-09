@@ -119,6 +119,7 @@ function workspaceState(db, companyId) {
       commandMemory: stored.commandMemory ?? {},
       tenderCommandMemory: stored.tenderCommandMemory ?? {},
       categories: stored.categories ?? null,
+      statuses: stored.statuses ?? null,
     },
   };
 }
@@ -131,6 +132,10 @@ function categoryOptions(db, companyId, configured) {
 
 export function configuredCategories(db, companyId) {
   return workspaceState(db, companyId).stores.categories;
+}
+
+export function configuredStatuses(db, companyId) {
+  return workspaceState(db, companyId).stores.statuses;
 }
 
 function cleanCategories(values) {
@@ -247,6 +252,7 @@ export function readWorkspace(db, principal, { tenderOnly = false } = {}) {
       accessModelVersion: 55, tenderOnly, users: users.map(publicUser), records,
       audit: readAudit(db, actor).filter((event) => !projectIds.has(event.recordId)), intakeRequests,
       categories: categoryOptions(db, actor.company_id, stores.categories),
+      statuses: stores.statuses,
       bidDecisions: projected('bidDecisions'), submissionReady: projected('submissionReady'),
       governanceReviews: projected('governanceReviews'), commandMemory: actor.commercial ? (tenderOnly ? stores.tenderCommandMemory : stores.commandMemory) : {},
     },
@@ -342,6 +348,9 @@ function updateRecords(db, actor, original, result, change, stores, categories, 
     }
     if ((!previous || next.category !== previous.category) && !categories.includes(next.category)) {
       fail(400, 'Choose a category from the workspace list.');
+    }
+    if (stores.statuses && (!previous || next.status !== previous.status) && !stores.statuses.includes(next.status)) {
+      fail(400, 'Choose a status from the workspace list.');
     }
     result.set(id, next);
   }
@@ -522,12 +531,21 @@ export function saveWorkspace(db, principal, input, { tenderOnly = false } = {})
   if (!Number.isSafeInteger(input.revision) || input.revision < 0) fail(400, 'A workspace revision is required.');
   const current = workspaceState(db, actor.company_id);
   if (current.revision !== input.revision) fail(409, 'The workspace changed. Refresh before saving again.');
-  const changes = object(input.changes, ['records', 'intakeRequests', ...Object.keys(linkedStores), 'commandMemory', 'audit', 'categories']);
+  const changes = object(input.changes, ['records', 'intakeRequests', ...Object.keys(linkedStores), 'commandMemory', 'audit', 'categories', 'statuses']);
   if (!Object.keys(changes).length) return { revision: current.revision };
   const stores = current.stores;
   if (Object.hasOwn(changes, 'categories')) {
     if (!actor.admin) fail(403, 'Only an administrator can manage categories.');
     stores.categories = cleanCategories(changes.categories);
+  }
+  if (Object.hasOwn(changes, 'statuses')) {
+    if (!actor.admin) fail(403, 'Only an administrator can manage statuses.');
+    const statuses = list(changes.statuses, 200).map((value) => text(value, 80, 'Status').trim());
+    if (!statuses.length || statuses.some((value) => !value || value.toLowerCase() === 'all')
+      || new Set(statuses.map((value) => value.toLowerCase())).size !== statuses.length) {
+      fail(400, 'Enter unique status names and leave out the reserved name All.');
+    }
+    stores.statuses = statuses;
   }
   const original = new Map(readRecords(db, actor.company_id).map((record) => [record.id, record]));
   const records = new Map(original);

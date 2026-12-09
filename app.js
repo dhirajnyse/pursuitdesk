@@ -14164,7 +14164,7 @@ const state = {
       else saved = JSON.parse(localStorage.getItem(key) || "{}") || {};
     } catch {}
     const types = state.view === "Tenders" ? ["Tender", "EOI"] : ["Project"];
-    const validStatus = STATUS_OPTIONS.includes(saved.status)
+    const validStatus = workspaceStatuses().includes(saved.status)
       || companyRecords().some((record) => record.status === saved.status);
     Object.assign(state.filters, {
       type: types.includes(saved.type) ? saved.type : "All",
@@ -15880,6 +15880,10 @@ const state = {
     const groups = sourceGroups
       .map((group) => {
         const items = group.views.map(renderSideRailItem).filter(Boolean);
+        if (connectedWorkspace && group.label === "Admin" && canAdmin()) {
+          items.push('<button class="side-rail-link" type="button" data-action="manage-workspace-categories">Manage Categories</button>');
+          items.push('<button class="side-rail-link" type="button" data-action="manage-workspace-statuses">Manage Status</button>');
+        }
         return items.length ? { ...group, items } : null;
       })
       .filter(Boolean);
@@ -17163,7 +17167,6 @@ const state = {
             <button type="button" data-action="reset">Refresh workspace</button>
             <button type="button" data-action="workspace-change-password">Change password</button>
             ${canAdmin() ? '<button type="button" data-action="manage-workspace-categories">Manage categories</button>' : ""}
-            <button type="button" data-action="toggle-nav-rail-side">Move sidebar ${state.navRailSide === "right" ? "left" : "right"}</button>
             <button type="button" data-action="toggle-serenity-mode">${state.serenityMode ? "Turn off calm display" : "Calm display"}</button>
             <button type="button" data-action="logout">Sign out</button>
           </div>
@@ -17816,8 +17819,9 @@ const state = {
 
   function normalizeImportStatus(value, type) {
     const raw = normalize(value);
-    const exact = STATUS_OPTIONS.find((status) => normalize(status) === raw);
+    const exact = workspaceStatuses().find((status) => normalize(status) === raw);
     if (exact) return exact;
+    if (connectedWorkspace && state.data.statuses?.length) return raw ? "" : defaultRecordStatus(type);
     const key = raw.replace(/[^a-z0-9]/g, "");
     if (["won", "award", "awarded", "loa", "loareceived"].includes(key)) return "Awarded";
     if (["closed", "complete", "completed", "done", "delivered"].includes(key)) return "Completed";
@@ -17898,6 +17902,7 @@ const state = {
       const reference = raw.reference || raw.agreementNo || "";
       const duplicateKey = normalize(reference);
       const issues = [];
+      if (!status) issues.push("Choose a status from the workspace list.");
       if (!type) issues.push("Enter EOI or RFT (Tender) in the type column.");
       if (!reference) issues.push("Missing reference");
       if (!raw.client) issues.push("Missing client");
@@ -149564,7 +149569,7 @@ const state = {
     const categories = everyday
       ? [...new Set(counterRecords.map((record) => record.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
       : uniqueOptions("category");
-    const statuses = Array.from(new Set([...STATUS_OPTIONS, ...uniqueOptions("status")]));
+    const statuses = Array.from(new Set([...workspaceStatuses(), ...uniqueOptions("status")]));
     const typeOptions = isProjectSection() ? ["All", "Project"] : ["All", "EOI", "Tender"];
     const isBoardMode = state.trackerMode === "Board";
     const isTimelineMode = state.trackerMode === "Timeline";
@@ -150166,7 +150171,7 @@ const state = {
           </div>
         </td>
         ${connectedWorkspace ? `<td class="tracker-category">${escapeHtml(record.category || "Uncategorized")}</td>` : ""}
-        <td>${renderRecordSelect(record, "status", STATUS_OPTIONS, editable, true)}</td>
+        <td>${renderRecordSelect(record, "status", workspaceStatuses(), editable, true)}</td>
         <td>${renderDateCell(record.endDate)}</td>
         <td>
           <div class="row-actions">
@@ -151140,7 +151145,7 @@ const state = {
     }
     const field = (label, name, type = "text") => `
       <label><span>${escapeHtml(label)}</span><input name="${name}" type="${type}" value="${escapeHtml(record[name] || "")}" ${editable ? "" : "readonly"} ${draft && name === "title" ? "required" : ""} ${editable && name === "owner" ? 'list="record-owner-suggestions"' : ""}></label>`;
-    const options = [...new Set([record.status, ...STATUS_OPTIONS])].filter(Boolean);
+    const options = [...new Set([record.status, ...workspaceStatuses()])].filter(Boolean);
     const evidenceSelect = (label, name) => `<label><span>${label}</span><select name="${name}" aria-label="${label}" ${editable ? "" : "disabled"}>
       ${[...new Set(["", "Yes", "No", record[name] || ""])].map((value) => `<option value="${escapeHtml(value)}" ${value === (record[name] || "") ? "selected" : ""}>${escapeHtml(value || "Not recorded")}</option>`).join("")}
     </select></label>`;
@@ -151189,6 +151194,16 @@ const state = {
     return state.data.categories || [];
   }
 
+  function workspaceStatuses() {
+    return connectedWorkspace && state.data.statuses?.length ? state.data.statuses : STATUS_OPTIONS;
+  }
+
+  function defaultRecordStatus(type) {
+    const options = workspaceStatuses();
+    const preferred = type === "Project" ? "Ongoing" : "Active";
+    return options.includes(preferred) ? preferred : options[0];
+  }
+
   function renderWorkspaceCategorySelect(current, { required = false, disabled = false } = {}) {
     const categories = workspaceCategories();
     const legacy = current && !categories.includes(current);
@@ -151199,36 +151214,45 @@ const state = {
     </select>`;
   }
 
-  function manageWorkspaceCategories() {
+  function manageWorkspaceOptions(field) {
     if (!canAdmin() || !connectedWorkspace) return;
+    const managingStatus = field === "statuses";
+    const noun = managingStatus ? "status" : "category";
+    const plural = managingStatus ? "statuses" : "categories";
+    const limit = managingStatus ? 80 : 100;
     const dialog = document.createElement("dialog");
     dialog.className = "workspace-conflict-dialog";
     dialog.setAttribute("aria-labelledby", "category-settings-title");
     dialog.innerHTML = `<form class="workspace-category-form">
-      <h2 id="category-settings-title">Manage categories</h2>
-      <p>Enter one category per line. Removed categories stay on existing records.</p>
-      <label for="category-settings-list">Categories</label>
+      <h2 id="category-settings-title">${managingStatus ? "Manage Status" : "Manage categories"}</h2>
+      <p>Enter one ${noun} per line. Removed ${plural} stay on existing records.</p>
+      <label for="category-settings-list">${managingStatus ? "Statuses" : "Categories"}</label>
       <textarea id="category-settings-list" rows="10" required></textarea>
       <div class="workspace-password-actions">
         <button class="ghost-btn" type="button">Cancel</button>
-        <button class="primary-btn" type="submit">Save categories</button>
+        <button class="primary-btn" type="submit">Save ${plural}</button>
       </div>
     </form>`;
     const form = dialog.querySelector("form");
     const input = form.querySelector("textarea");
-    input.value = workspaceCategories().join("\n");
+    input.value = (managingStatus ? workspaceStatuses() : workspaceCategories()).join("\n");
     input.addEventListener("input", () => input.setCustomValidity(""));
     form.querySelector('button[type="button"]').addEventListener("click", () => dialog.close());
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const names = input.value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
-      if (!names.length || names.length > 200 || names.some((name) => name.length > 100 || /[\u0000-\u001f\u007f]/.test(name))
-        || new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
-        input.setCustomValidity("Enter 1 to 200 unique categories, each at most 100 characters.");
+      if (managingStatus && names.some((name) => normalize(name) === "all")) {
+        input.setCustomValidity("All is reserved for the Status filter.");
         input.reportValidity();
         return;
       }
-      state.data.categories = names;
+      if (!names.length || names.length > 200 || names.some((name) => name.length > limit || /[\u0000-\u001f\u007f]/.test(name))
+        || new Set(names.map((name) => name.toLowerCase())).size !== names.length) {
+        input.setCustomValidity(`Enter 1 to 200 unique ${plural}, each at most ${limit} characters.`);
+        input.reportValidity();
+        return;
+      }
+      state.data[field] = names;
       persistData();
       dialog.close();
       render();
@@ -151544,7 +151568,7 @@ const state = {
       clientGroup: request.client,
       client: request.client,
       title: request.title,
-      status: type === "Project" ? "Ongoing" : "Active",
+      status: defaultRecordStatus(type),
       startDate: new Date().toISOString().slice(0, 10),
       endDate: request.endDate,
       valueText: request.valueText,
@@ -151646,7 +151670,7 @@ const state = {
       clientGroup: "",
       client: "",
       title: "",
-      status: preferredType === "Project" ? "Ongoing" : "Active",
+      status: defaultRecordStatus(preferredType),
       startDate: "",
       endDate: "",
       valueText: "",
@@ -151723,11 +151747,19 @@ const state = {
         errorTitle: "Choose a record type",
         error: "Select RFT or EOI from the list.",
       });
-      sheet.dataValidations.add(`F2:F${lastEntryRow}`, {
-        type: "list",
-        allowBlank: true,
-        formulae: [`"${STATUS_OPTIONS.join(",")}"`],
-      });
+      const lists = workbook.addWorksheet("Dropdown lists", { state: "veryHidden" });
+      for (const { options, listColumn, entryColumn, name } of [
+        { options: workspaceCategories(), listColumn: "A", entryColumn: "E", name: "WorkspaceCategories" },
+        { options: workspaceStatuses(), listColumn: "B", entryColumn: "F", name: "WorkspaceStatuses" },
+      ]) {
+        options.forEach((option, index) => { lists.getCell(`${listColumn}${index + 1}`).value = option; });
+        if (!options.length) continue;
+        workbook.definedNames.add(`'Dropdown lists'!$${listColumn}$1:$${listColumn}$${options.length}`, name);
+        sheet.dataValidations.add(`${entryColumn}2:${entryColumn}${lastEntryRow}`, {
+          type: "list", allowBlank: true, formulae: [name], showErrorMessage: true, errorStyle: "stop",
+          errorTitle: "Choose a workspace option", error: "Select a value from the dropdown.",
+        });
+      }
       for (const record of records) {
         sheet.addRow(TENDER_WORKBOOK_COLUMNS.map((column) => {
           if (column === "valueText" || column === "sourceSheet") return "";
@@ -159572,9 +159604,9 @@ const state = {
       connectedWorkspace.openPasswordDialog();
       return;
     }
-    if (action === "manage-workspace-categories" && connectedWorkspace) {
+    if (["manage-workspace-categories", "manage-workspace-statuses"].includes(action) && connectedWorkspace) {
       button.closest("details").open = false;
-      manageWorkspaceCategories();
+      manageWorkspaceOptions(action === "manage-workspace-statuses" ? "statuses" : "categories");
       return;
     }
     if (action === "open-quick-search") {

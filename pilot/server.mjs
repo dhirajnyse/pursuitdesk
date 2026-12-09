@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { exportRecords, previewImport } from './csv.mjs';
 import { initializeWorkspace, readWorkspace, saveWorkspace, accessForUser, sanitizeAccess,
-  canReadWorkspaceRecord, canWriteWorkspaceRecord, configuredCategories } from './workspace.mjs';
+  canReadWorkspaceRecord, canWriteWorkspaceRecord, configuredCategories, configuredStatuses } from './workspace.mjs';
 
 const roles = ['admin', 'editor', 'viewer'];
 const recordTypes = ['EOI', 'Tender', 'Project'];
@@ -260,6 +260,8 @@ function insertRecord(db, companyId, input) {
   const record = normalizeRecord(input);
   const categories = configuredCategories(db, companyId);
   if (categories && !categories.includes(record.category)) throw new HttpError(400, 'Choose a category from the workspace list.');
+  const statuses = configuredStatuses(db, companyId);
+  if (statuses && !statuses.includes(record.status)) throw new HttpError(400, 'Choose a status from the workspace list.');
   const id = randomUUID();
   db.prepare(`
     INSERT INTO records (id, company_id, type, reference, reference_key, client, title,
@@ -280,6 +282,10 @@ function updateRecord(db, companyId, id, input) {
   const categories = configuredCategories(db, companyId);
   if (categories && record.category !== previous.category && !categories.includes(record.category)) {
     throw new HttpError(400, 'Choose a category from the workspace list.');
+  }
+  const statuses = configuredStatuses(db, companyId);
+  if (statuses && record.status !== previous.status && !statuses.includes(record.status)) {
+    throw new HttpError(400, 'Choose a status from the workspace list.');
   }
   db.prepare(`
     UPDATE records SET type = $type, reference = $reference, reference_key = $key, client = $client,
@@ -359,7 +365,9 @@ function json(response, status, body) {
 function importPreview(db, companyId, text, tenderOnly) {
   const references = db.prepare('SELECT reference FROM records WHERE company_id = ?').all(companyId);
   try {
-    return previewImport(text, references.map(({ reference }) => reference), { tenderOnly });
+    return previewImport(text, references.map(({ reference }) => reference), {
+      tenderOnly, statuses: configuredStatuses(db, companyId),
+    });
   } catch (error) {
     throw new HttpError(400, error.message);
   }
