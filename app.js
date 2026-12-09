@@ -17166,7 +17166,6 @@ const state = {
             <p><strong>${escapeHtml(state.user.name)}</strong><br>${escapeHtml(state.user.role)}</p>
             <button type="button" data-action="reset">Refresh workspace</button>
             <button type="button" data-action="workspace-change-password">Change password</button>
-            ${canAdmin() ? '<button type="button" data-action="manage-workspace-categories">Manage categories</button>' : ""}
             <button type="button" data-action="toggle-serenity-mode">${state.serenityMode ? "Turn off calm display" : "Calm display"}</button>
             <button type="button" data-action="logout">Sign out</button>
           </div>
