@@ -14121,6 +14121,7 @@ const state = {
   peaceProgress: initialPeaceProgress,
   importText: "",
     importPreview: null,
+    importedRows: [],
     importMessage: "",
     previewAdmin: null,
     previewWorkspace: null,
@@ -17889,7 +17890,8 @@ const state = {
         errors: ["No recognized column headers found. Download the template and match its headings."],
       };
     }
-    const existingReferences = new Set(companyRecords().map((record) => normalize(record.reference)).filter(Boolean));
+    const referenceKey = connectedWorkspace ? recordReferenceKey : normalize;
+    const existingReferences = new Set(companyRecords().map((record) => referenceKey(record.reference)).filter(Boolean));
     const importedReferences = new Set();
     const previewRows = parsedRows.slice(1).map((values, index) => {
       const raw = {};
@@ -17899,7 +17901,8 @@ const state = {
       const type = normalizeImportType(raw.type);
       const status = normalizeImportStatus(raw.status, type);
       const reference = raw.reference || raw.agreementNo || "";
-      const duplicateKey = normalize(reference);
+      const duplicateKey = referenceKey(reference);
+      if (connectedWorkspace && duplicateKey && (existingReferences.has(duplicateKey) || importedReferences.has(duplicateKey))) return null;
       const issues = [];
       if (!status) issues.push("Choose a status from the workspace list.");
       if (!type) issues.push("Enter EOI or RFT (Tender) in the type column.");
@@ -17910,7 +17913,7 @@ const state = {
       if (connectedWorkspace && !workspaceCategories().includes(raw.category)) issues.push("Choose a category from the workspace list.");
       if (duplicateKey && existingReferences.has(duplicateKey)) issues.push("Duplicate existing reference");
       if (duplicateKey && importedReferences.has(duplicateKey)) issues.push("Duplicate in import");
-      if (duplicateKey) importedReferences.add(duplicateKey);
+      if (duplicateKey && (!connectedWorkspace || !issues.length)) importedReferences.add(duplicateKey);
       const valueText = raw.valueText || "";
       const valueAmount = parseAmount(valueText);
       const record = {
@@ -17940,7 +17943,7 @@ const state = {
         rounds: [],
       };
       return { rowNumber: index + 2, record, issues };
-    }).filter((item) => item.record.reference || item.record.client || item.record.title);
+    }).filter((item) => item && (item.record.reference || item.record.client || item.record.title));
     const issueCount = previewRows.reduce((sum, row) => sum + row.issues.length, 0);
     return {
       rows: previewRows,
@@ -17954,15 +17957,18 @@ const state = {
 
   function previewImportText(text = document.getElementById("importCsvText")?.value ?? state.importText) {
     state.importText = text;
+    state.importedRows = [];
     state.importPreview = buildImportPreview(state.importText);
     const preview = state.importPreview;
     state.importMessage = preview.errors.length
       ? preview.errors[0]
+      : connectedWorkspace && !preview.rows.length ? "No new records to import."
       : `${preview.validCount} clean rows ready, ${preview.issueCount} issue${preview.issueCount === 1 ? "" : "s"} flagged.`;
     render();
   }
 
   function loadImportSample() {
+    state.importedRows = [];
     state.importText = sampleImportCsv();
     state.importPreview = null;
     state.importMessage = "Sample import rows loaded. Preview them before committing.";
@@ -17970,6 +17976,7 @@ const state = {
   }
 
   function clearImportStudio() {
+    state.importedRows = [];
     state.importText = "";
     state.importPreview = null;
     state.importMessage = "";
@@ -17979,23 +17986,28 @@ const state = {
   function commitImportRows() {
     if (!canEdit()) return;
     if (connectedWorkspace && (!state.importPreview || state.importPreview.errors.length)) return;
-    const preview = state.importPreview || buildImportPreview(state.importText);
+    const preview = connectedWorkspace ? buildImportPreview(state.importText) : state.importPreview || buildImportPreview(state.importText);
     const cleanRows = preview.rows.filter((row) => !row.issues.length);
     if (!cleanRows.length) {
+      if (connectedWorkspace) {
+        previewImportText(state.importText);
+        return;
+      }
       window.alert("No clean rows are ready to import.");
       return;
     }
     const stamp = Date.now();
     const records = cleanRows.map((row, index) => ({
       ...row.record,
-      id: `IMP-${stamp}-${String(index + 1).padStart(3, "0")}`,
+      id: connectedWorkspace ? crypto.randomUUID() : `IMP-${stamp}-${String(index + 1).padStart(3, "0")}`,
     }));
     state.data.records = [...records, ...state.data.records];
     state.selectedId = records[0].id;
     state.importText = "";
     state.importPreview = null;
-    state.importMessage = `${records.length} row${records.length === 1 ? "" : "s"} imported into the live workspace.`;
-    writeAudit("Import committed", `${records.length} CSV rows`, `${records.length} clean rows imported through Import Studio.`, records[0].id, "green");
+    state.importedRows = connectedWorkspace ? records : [];
+    state.importMessage = `${records.length} new record${records.length === 1 ? "" : "s"} imported.`;
+    writeAudit("Import committed", `${records.length} rows`, `${records.length} new records imported through Import Studio.`, records[0].id, "green");
     persistData();
     render();
   }
@@ -18015,6 +18027,8 @@ const state = {
 
   async function readImportFile(file, input) {
     if (!file) return;
+    state.importedRows = [];
+    app.querySelector(".import-results")?.remove();
     if (connectedWorkspace && /\.xlsx$/i.test(file.name)) {
       state.importPreview = null;
       const panel = input.closest(".everyday-import, .import-studio");
@@ -119237,7 +119251,7 @@ const state = {
               </div>
             </article>
 
-            ${renderImportPreviewPanel(preview)}
+            ${state.importedRows.length ? renderImportedRows() : renderImportPreviewPanel(preview)}
           </section>
 
           <aside class="import-side">
@@ -119445,8 +119459,24 @@ const state = {
             </div>
           </div>
         </article>
-        ${preview ? renderImportPreviewPanel(preview) : ""}
+        ${state.importedRows.length ? renderImportedRows() : preview?.rows.length || preview?.errors.length ? renderImportPreviewPanel(preview) : ""}
       </section>`;
+  }
+
+  function renderImportedRows() {
+    return `<article class="info-panel import-results">
+      <h3>Imported records</h3>
+      <div class="import-preview-wrap">
+        <table class="import-preview-table">
+          <thead><tr><th scope="col">Type</th><th scope="col">Reference</th><th scope="col">Title</th></tr></thead>
+          <tbody>${state.importedRows.map((record) => `<tr>
+            <td>${escapeHtml(record.type)}</td>
+            <td>${escapeHtml(record.reference)}</td>
+            <td>${escapeHtml(record.title)}</td>
+          </tr>`).join("")}</tbody>
+        </table>
+      </div>
+    </article>`;
   }
 
   function renderImportPreviewPanel(preview) {
@@ -151261,10 +151291,13 @@ const state = {
     dialog.showModal();
   }
 
+  function recordReferenceKey(value) {
+    return String(value || "").trim().normalize("NFKC").toLowerCase();
+  }
+
   function duplicateReferenceMessage(id, value) {
-    const referenceKey = (text) => String(text || "").trim().normalize("NFKC").toLowerCase();
-    const key = referenceKey(value);
-    return key && companyRecords().some((record) => record.id !== id && referenceKey(record.reference) === key)
+    const key = recordReferenceKey(value);
+    return key && companyRecords().some((record) => record.id !== id && recordReferenceKey(record.reference) === key)
       ? "This reference is already in use. Check whether this is a separate record."
       : "";
   }
