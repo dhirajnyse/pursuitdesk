@@ -1,6 +1,6 @@
 # PursuitDesk
 
-A small static MVP for tracking EOI, tenders, and ongoing projects in a spreadsheet-style workspace.
+A spreadsheet-style workspace for tracking Tenders and EOIs.
 
 For the server-backed pilot, see [PursuitDesk pilot setup and acceptance checks](pilot/README.md).
 
@@ -11,13 +11,11 @@ For the server-backed pilot, see [PursuitDesk pilot setup and acceptance checks]
 - 3D logo asset: `assets/pursuitdesk-logo-3d.svg`
 - UI direction: compact operations workspace for pursuits, tenders, projects, insights, access control, and membership management.
 
-## Demo Login
+## Public demo
 
-- `admin@pursuitdesk.app` / `demo123`
-- `editor@pursuitdesk.app` / `demo123`
-- `viewer@pursuitdesk.app` / `demo123`
+Open the [GitHub Pages demo](https://dhirajnyse.github.io/pursuitdesk/). It opens with fictional Tender and EOI records and saves edits only in your browser. Use **Account → Reset demo** to start over. Run `npm start` to preview the demo locally.
 
-## What Is Included
+## Feature history
 
 - Company-scoped records seeded from the two supplied Excel workbooks.
 - Command Center home screen with operating health score, priority queue, module cockpit, admin build tracker, management brief, evidence gaps, contract gaps, client heat, and largest open values.

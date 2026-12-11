@@ -17164,10 +17164,10 @@ const state = {
           <summary class="ghost-btn">Account</summary>
           <div class="workspace-account-panel">
             <p><strong>${escapeHtml(state.user.name)}</strong><br>${escapeHtml(state.user.role)}</p>
-            <button type="button" data-action="reset">Refresh workspace</button>
-            <button type="button" data-action="workspace-change-password">Change password</button>
+            <button type="button" data-action="reset">${connectedWorkspace.demo ? "Reset demo" : "Refresh workspace"}</button>
+            ${connectedWorkspace.demo ? "" : '<button type="button" data-action="workspace-change-password">Change password</button>'}
             <button type="button" data-action="toggle-serenity-mode">${state.serenityMode ? "Turn off calm display" : "Calm display"}</button>
-            <button type="button" data-action="logout">Sign out</button>
+            ${connectedWorkspace.demo ? "" : '<button type="button" data-action="logout">Sign out</button>'}
           </div>
         </details>`;
     }
@@ -151711,7 +151711,7 @@ const state = {
   }
 
   async function createExcelWorkbook() {
-    await import("/workspace/exceljs.min.js");
+    await import(connectedWorkspace.demo ? "./assets/vendor/exceljs.min.js" : "/workspace/exceljs.min.js");
     return new window.ExcelJS.Workbook();
   }
 
